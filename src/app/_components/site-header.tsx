@@ -20,9 +20,6 @@ export default function SiteHeader({
       </Link>
       <nav className="site-nav" aria-label="Primary navigation">
         <Link href="/cases">The Archive</Link>
-        <a href={currentPage === "home" ? "#updates" : "/#updates"}>
-          Updates
-        </a>
         <Link
           href="/about"
           aria-current={currentPage === "about" ? "page" : undefined}

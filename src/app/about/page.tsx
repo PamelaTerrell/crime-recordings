@@ -62,7 +62,7 @@ export default function AboutPage() {
     <>
       <a className={styles.skipLink} href="#about-main">Skip to content</a>
       <SiteHeader currentPage="about" />
-      <main id="about-main" className={styles.page}>
+      <main id="about-main" className={styles.page} tabIndex={-1}>
         <section className={styles.hero} aria-labelledby="about-heading">
           <div className={styles.container}>
             <div className={styles.heroTopline}>
@@ -144,8 +144,8 @@ export default function AboutPage() {
                           src={photoPath}
                           alt={`Portrait of ${founder.name}, ${founder.role}`}
                           fill
-                          sizes="(max-width: 720px) calc(100vw - 48px), (max-width: 1200px) 44vw, 540px"
-                          className={styles.photo}
+                          sizes="(max-width: 720px) calc(75vw - 36px), (max-width: 1000px) calc(37.5vw - 36px), (max-width: 1312px) calc(37.5vw - 60px), 432px"
+                          className={`${styles.photo} ${founder.portrait === "michael-stabile.jpeg" ? styles.insetPhoto : ""}`}
                         />
                       ) : (
                         <div className={styles.monogram} aria-hidden="true">

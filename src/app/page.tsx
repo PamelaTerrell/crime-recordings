@@ -1,3 +1,4 @@
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -183,6 +184,27 @@ export default async function Home() {
     <main>
       <SiteHeader isSignedIn={isSignedIn} />
 
+      {/* Prominent archive shortcut for desktop and mobile */}
+      <nav
+        aria-label="Quick access to the case archive"
+        className="border-b border-[#c8a66a]/25 bg-[#15191e] px-5 py-3 text-[#f4f1e9] md:px-10 lg:px-16"
+      >
+        <div className="mx-auto flex max-w-[1600px] flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
+          <p className="m-0 text-center text-sm font-medium text-[#d5d0c6] sm:text-left">
+            Explore real cases, original recordings, and public records.
+          </p>
+
+          <Link
+            href="/cases"
+            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-3 border border-[#c8a66a] bg-[#c8a66a] px-6 text-xs font-extrabold uppercase tracking-[0.1em] text-[#111318] transition hover:bg-[#e1c58f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e1c58f]"
+            style={{ color: "#111318" }}
+          >
+            Explore the Archive
+            <span aria-hidden="true">→</span>
+          </Link>
+        </div>
+      </nav>
+
       {featuredRecording && featuredCase ? (
         <section
           id="top"
@@ -193,6 +215,17 @@ export default async function Home() {
             title={featuredRecording.title}
             caseHref={`/cases/${featuredCase.slug}`}
           />
+
+          <div className="flex justify-center px-5 py-8 md:px-10 md:py-10 lg:px-16">
+            <Link
+              href="/cases"
+              className="inline-flex min-h-12 w-full max-w-sm items-center justify-center gap-3 border border-[#c8a66a] px-8 py-3 text-xs font-extrabold uppercase tracking-[0.1em] transition duration-200 hover:border-[#e1c58f] hover:bg-[#c8a66a]/10 hover:shadow-[0_0_24px_rgba(200,166,106,0.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f] sm:w-auto"
+              style={{ color: "#e1c58f" }}
+            >
+              Explore More Cases
+              <span aria-hidden="true">→</span>
+            </Link>
+          </div>
 
           <div className="mx-auto max-w-[1600px]">
             <div className="px-5 pb-10 md:px-10 lg:px-16">
@@ -362,14 +395,12 @@ export default async function Home() {
                 <dt>Source</dt>
                 <dd>Official public record</dd>
               </div>
-
               <div>
                 <dt>Formats</dt>
                 <dd>
                   Audio, video, images, and documents
                 </dd>
               </div>
-
               <div>
                 <dt>Status</dt>
 

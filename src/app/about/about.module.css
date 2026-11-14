@@ -24,15 +24,27 @@
 .skipLink {
   position: absolute;
   z-index: 30;
-  top: 12px;
-  left: 12px;
-  padding: 12px 20px;
-  transform: translateY(-180%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
   background: var(--accent-light);
   color: var(--background);
 }
 
-.skipLink:focus { transform: translateY(0); }
+.skipLink:focus-visible {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  height: auto;
+  margin: 12px;
+  padding: 12px 20px;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+}
 
 .hero {
   padding: 70px 0 64px;
@@ -135,12 +147,21 @@
 
 .portrait {
   position: relative;
+  width: 75%;
+  margin-inline: auto;
   aspect-ratio: 4 / 5;
   overflow: hidden;
   background: #14191e;
 }
 
-.photo { object-fit: cover; object-position: center 35%; }
+.photo { object-fit: contain; object-position: center; }
+
+/* Michael's square source has an embedded inset border; trim it in display only. */
+.insetPhoto {
+  object-fit: cover;
+  transform: scale(1.11);
+  transform-origin: center;
+}
 
 .monogram {
   position: absolute;
@@ -159,7 +180,7 @@
 .portraitLabel,
 .portraitFootnote { color: #c1ac88; font-size: 9px; }
 .initials { color: #c8a66a; font-family: Georgia, serif; font-size: clamp(60px, 9vw, 120px); font-weight: 400; line-height: 1; letter-spacing: -0.05em; }
-.founderCopy { padding-top: 30px; }
+.founderCopy { padding-top: 24px; }
 .founderRole { margin: 0 0 12px; color: var(--accent-light); font-size: 10px; letter-spacing: 0.1em; }
 .founder h3 { margin: 0; font-size: clamp(28px, 3vw, 40px); line-height: 1.2; letter-spacing: -0.03em; }
 .founderFocus { margin: 16px 0 0; color: #c3c7cd; font-size: 12px; letter-spacing: 0.025em; }
@@ -217,8 +238,12 @@
   .founderGrid { grid-template-columns: minmax(0, 1fr); gap: 48px; }
   .portrait { aspect-ratio: 4 / 5; }
   .initials { font-size: clamp(70px, 18vw, 120px); }
-  .founderCopy { padding-top: 24px; }
+  .founderCopy { padding-top: 20px; }
   .founder h3 { font-size: 34px; }
   .email { font-size: clamp(15px, 4.3vw, 22px); }
   .contact { gap: 40px; }
+}
+
+@media (max-width: 360px) {
+  .founderRole { min-height: 2lh; }
 }
