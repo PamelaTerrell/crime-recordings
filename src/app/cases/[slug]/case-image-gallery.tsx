@@ -26,6 +26,7 @@ type ImageListResponse = {
   images?: CaseImage[];
   signedIn?: boolean;
   hasMemberAccess?: boolean;
+  hasCaseAccess?: boolean;
   restrictedImageCount?: number;
   error?: string;
 };
@@ -976,7 +977,7 @@ export default function CaseImageGallery({
       );
 
       setHasMemberAccess(
-        data.hasMemberAccess ===
+        (data.hasCaseAccess ?? data.hasMemberAccess) ===
           true,
       );
 

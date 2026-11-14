@@ -1,3 +1,4 @@
+import { hasVerifiedAdministrator } from "@/lib/admin-content-access";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -221,9 +222,10 @@ export default async function CasesArchivePage({
 
   const isSignedIn = Boolean(user);
 
-  let hasActiveMembership = false;
+  const hasAdministratorAccess = await hasVerifiedAdministrator(supabase);
+  let hasActiveMembership = hasAdministratorAccess;
 
-  if (user) {
+  if (user && !hasActiveMembership) {
     const { data: subscriptions, error: subscriptionError } =
       await supabase
         .from("subscriptions")
@@ -1191,7 +1193,9 @@ export default async function CasesArchivePage({
             </h2>
 
             <p className="mt-5 max-w-3xl leading-8 text-[#a8adb5]">
-              {hasActiveMembership
+              {hasAdministratorAccess
+                ? "Administrator Access Active — All published archive materials are available to you."
+                : hasActiveMembership
                 ? "Member Access Active — Your subscription includes access to members-only recordings throughout the archive. Thank you for supporting Crime Recordings."
                 : "Published case facts are available publicly. Unlock complete recordings, interviews, and extended case materials with a Crime Recordings membership."}
             </p>
@@ -1199,10 +1203,12 @@ export default async function CasesArchivePage({
 
           <div className="flex flex-wrap gap-3">
             <Link
-              href={hasActiveMembership ? "/account" : "/membership"}
+              href={hasAdministratorAccess ? "/admin" : hasActiveMembership ? "/account" : "/membership"}
               className="inline-flex min-h-14 items-center justify-center border border-[#c8a66a] bg-[#c8a66a] px-7 text-xs font-extrabold uppercase tracking-[0.1em] text-[#111318] transition hover:bg-[#e1c58f]"
             >
-              {hasActiveMembership
+              {hasAdministratorAccess
+                ? "Administrator · Control Room"
+                : hasActiveMembership
                 ? "Membership Active · My Account"
                 : isSignedIn
                   ? "Become a Member"

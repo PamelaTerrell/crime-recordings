@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { GetObjectCommand } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { createClient } from "@/lib/supabase/server";
-import { r2BucketName, r2Client } from "@/lib/r2";
+import { publishedCaseIsAvailable } from "@/lib/case-document-access";
+import { loadCaseAccess } from "@/lib/case-access";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import PurchaseControls from "@/app/case-purchases/purchase-controls";
+import { purchaseCheckoutEnabled } from "@/lib/case-purchase";
 import PublicMediaPlayer from "./public-media-player";
 import CaseImageGallery from "./case-image-gallery";
 
@@ -18,8 +20,10 @@ async function getPublishedCase(slug: string) {
   const supabase = await createClient();
 
   const {
-    data: { user },
+    data: { user: sessionUser },
+    error: userError,
   } = await supabase.auth.getUser();
+  const user = userError ? null : sessionUser;
 
   const { data: caseItem, error: caseError } =
     await supabase
@@ -40,7 +44,8 @@ async function getPublishedCase(slug: string) {
           incident_date,
           content_warning,
           case_status,
-          published_at
+          published_at,
+          recording_access_strategy
         `,
       )
       .eq("slug", slug)
@@ -53,7 +58,7 @@ async function getPublishedCase(slug: string) {
     );
   }
 
-  if (!caseItem) {
+  if (!caseItem || !publishedCaseIsAvailable(caseItem)) {
     return null;
   }
 
@@ -87,10 +92,6 @@ async function getPublishedCase(slug: string) {
     );
   }
 
-  const publicRecordingIds = (recordings ?? [])
-    .filter((recording) => recording.access_level === "public")
-    .map((recording) => recording.id);
-
   // The public catalog already limits this list to published recordings
   // belonging to published cases. The thumbnail endpoint independently
   // checks publication status before returning a signed preview URL.
@@ -103,7 +104,7 @@ async function getPublishedCase(slug: string) {
     data: documents,
     error: documentsError,
   } = await supabase
-    .from("case_documents")
+    .from("public_case_document_catalog")
     .select(
       `
         id,
@@ -112,7 +113,6 @@ async function getPublishedCase(slug: string) {
         source_name,
         source_reference,
         document_date,
-        original_filename,
         mime_type,
         file_size_bytes,
         access_level,
@@ -122,8 +122,6 @@ async function getPublishedCase(slug: string) {
       `,
     )
     .eq("case_id", caseItem.id)
-    .eq("is_published", true)
-    .eq("access_level", "public")
     .order("sort_order", {
       ascending: true,
     })
@@ -132,16 +130,30 @@ async function getPublishedCase(slug: string) {
     });
 
   if (documentsError) {
-    throw new Error(
-      `Unable to load case documents: ${documentsError.message}`,
-    );
+    throw new Error("Unable to load case documents.");
+  }
+
+  let hasCaseAccess = false;
+  let documentVerificationFailed = Boolean(userError);
+  if (user) {
+    try {
+      hasCaseAccess = (await loadCaseAccess(supabase, supabaseAdmin, caseItem)).eligible;
+    } catch {
+      documentVerificationFailed = true;
+    }
   }
 
   return {
     caseItem,
     recordings: recordingsWithThumbnails,
-    documents: documents ?? [],
+    // Defense in depth: never render sensitive text even if a stale catalog
+    // definition accidentally returns it. Editorial unmasking needs separate review.
+    documents: (documents ?? []).map((document) => document.is_sensitive === false
+      ? document
+      : { ...document, title: "Sensitive document", description: null, source_name: null, source_reference: null }),
     isAuthenticated: Boolean(user),
+    hasCaseAccess,
+    documentVerificationFailed,
   };
 }
 
@@ -289,6 +301,8 @@ export default async function PublicCasePage({
     recordings,
     documents,
     isAuthenticated,
+    hasCaseAccess,
+    documentVerificationFailed,
   } = result;
 
   const publicRecordings = recordings.filter(
@@ -391,6 +405,7 @@ export default async function PublicCasePage({
         </div>
       </section>
 
+      {purchaseCheckoutEnabled() ? <div className="mx-auto max-w-[1500px] px-5"><PurchaseControls caseId={caseItem.id} signedIn={isAuthenticated} showcase={caseItem.recording_access_strategy === "fully_free"} /></div> : null}
       <section className="bg-[#0b0f14] px-5 py-10 md:px-10 md:py-12 lg:px-16 lg:py-14">
         <div className="mx-auto max-w-[1500px]">
           <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#e1c58f]">
@@ -401,7 +416,7 @@ export default async function PublicCasePage({
             Case recordings
           </h2>
 
-          {memberRecordings.length > 0 ? (
+          {memberRecordings.length > 0 && !hasCaseAccess ? (
             <div className="mt-5 max-w-4xl border-l border-[#c8a66a] pl-5">
               <p className="text-base leading-7 text-[#b8bcc2]">
                 {publicRecordings.length > 0
@@ -525,6 +540,7 @@ export default async function PublicCasePage({
                               mimeType={
                                 recording.mime_type
                               }
+                              hasContentAccess={hasCaseAccess}
                               accessLevel={
                                 recording.access_level
                               }
@@ -563,6 +579,11 @@ export default async function PublicCasePage({
             and other documentary materials associated with
             this case.
           </p>
+          {documentVerificationFailed ? (
+            <p className="mt-4 text-sm text-[#a8adb5]">
+              Membership access could not be verified. Protected documents remain locked; please try again.
+            </p>
+          ) : null}
 
           {documents.length > 0 ? (
             <div className="mt-9 grid gap-6">
@@ -592,7 +613,7 @@ export default async function PublicCasePage({
                           </span>
 
                           <span className="border border-white/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]">
-                            Public
+                            {document.access_level === "public" ? "Public showcase" : "Members only"}
                           </span>
 
                           {fileSize ? (
@@ -657,7 +678,8 @@ export default async function PublicCasePage({
                       </div>
 
                       <div className="md:pt-1">
-                        {isAuthenticated ? (
+                        {document.access_level === "public" ||
+                         (document.access_level === "member" && hasCaseAccess) ? (
                           <a
                             href={`/api/public/case-documents/${document.id}`}
                             target="_blank"
@@ -666,12 +688,16 @@ export default async function PublicCasePage({
                           >
                             View PDF
                           </a>
+                        ) : documentVerificationFailed ? (
+                          <span role="status" className="text-sm text-[#a8adb5]">
+                            Access verification unavailable
+                          </span>
                         ) : (
                           <Link
-                            href="/login"
+                            href={isAuthenticated ? "/membership" : "/login"}
                             className="inline-flex min-h-12 w-full items-center justify-center border border-[#c8a66a] px-5 text-xs font-extrabold uppercase tracking-[0.1em] text-[#e1c58f] transition hover:bg-[#c8a66a] hover:text-[#111318] md:w-auto"
                           >
-                            Sign in to view PDF
+                            {isAuthenticated ? "Membership required" : "Sign in for member access"}
                           </Link>
                         )}
                       </div>
@@ -683,7 +709,7 @@ export default async function PublicCasePage({
           ) : (
             <div className="mt-9 border border-white/10 bg-[#10151b] p-7">
               <p className="m-0 text-[#a8adb5]">
-                No public documents have been published for
+                No documents have been published for
                 this case yet.
               </p>
             </div>

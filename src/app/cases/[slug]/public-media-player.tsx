@@ -9,6 +9,7 @@ type PublicMediaPlayerProps = {
   mimeType: string | null;
   accessLevel: string;
   isAuthenticated?: boolean;
+  hasContentAccess?: boolean;
   featured?: boolean;
 };
 
@@ -41,6 +42,7 @@ export default function PublicMediaPlayer({
   mimeType,
   accessLevel,
   isAuthenticated = false,
+  hasContentAccess = false,
   featured = false,
 }: PublicMediaPlayerProps) {
   const [playbackUrl, setPlaybackUrl] = useState("");
@@ -55,7 +57,7 @@ export default function PublicMediaPlayer({
     mimeType?.startsWith("video/") ?? false;
 
   const isMemberOnly =
-    accessLevel === "member";
+    accessLevel === "member" && !hasContentAccess;
 
   async function loadPlayer() {
     setPending(true);

@@ -2,168 +2,85 @@ import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import { r2BucketName, r2Client } from "@/lib/r2";
+import {
+  documentUrlLifetime,
+  publishedCaseIsAvailable,
+  type DocumentMembership,
+} from "@/lib/case-document-access";
 
-const privateNoStoreHeaders = {
-  "Cache-Control": "private, no-store",
-};
+import { loadCaseAccess } from "@/lib/case-access";
+
+const privateNoStoreHeaders = { "Cache-Control": "private, no-store" };
+
+function failure(status: number, error: string) {
+  return NextResponse.json({ error }, { status, headers: privateNoStoreHeaders });
+}
 
 export async function GET(
   _request: Request,
-  {
-    params,
-  }: {
-    params: Promise<{
-      id: string;
-    }>;
-  },
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const supabase = await createClient();
-
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
-
-    if (userError || !user) {
-      return NextResponse.json(
-        { error: "You must be signed in." },
-        {
-          status: 401,
-          headers: privateNoStoreHeaders,
-        },
-      );
-    }
-
     const { id } = await params;
-
-    const { data: document, error } = await supabase
-      .from("case_documents")
-      .select(
-        `
-          id,
-          case_id,
-          title,
-          object_key,
-          original_filename,
-          mime_type,
-          access_level,
-          is_published
-        `,
-      )
-      .eq("id", id)
-      .eq("is_published", true)
-      .eq("access_level", "public")
-      .maybeSingle();
-
-    if (error) {
-      return NextResponse.json(
-        {
-          error: `Unable to load document: ${error.message}`,
-        },
-        {
-          status: 500,
-        },
-      );
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      return failure(404, "The document could not be found.");
     }
 
-    if (!document) {
-      return NextResponse.json(
-        {
-          error: "The document could not be found.",
-        },
-        {
-          status: 404,
-        },
-      );
+    // Privileged metadata stays server-side; no key or URL is returned before
+    // independent publication and session-based authorization checks succeed.
+    const { data: document, error } = await supabaseAdmin.from("case_documents")
+      .select("id, case_id, object_key, is_published")
+      .eq("id", id).maybeSingle();
+    if (error) return failure(500, "The document could not be prepared.");
+    if (!document || !document.is_published || !document.case_id || !document.object_key?.trim()) {
+      return failure(404, "The document could not be found.");
     }
 
-    if (!document.case_id) {
-      return NextResponse.json(
-        {
-          error: "The document could not be found.",
-        },
-        {
-          status: 404,
-        },
-      );
+    const { data: parent, error: caseError } = await supabaseAdmin.from("cases")
+      .select("id, case_status, published_at, recording_access_strategy")
+      .eq("id", document.case_id).maybeSingle();
+    if (caseError) return failure(500, "The document could not be prepared.");
+    if (!parent || !publishedCaseIsAvailable(parent)) {
+      return failure(404, "The document could not be found.");
     }
 
-    const { data: caseRecord, error: caseError } =
-      await supabase
-        .from("cases")
-        .select("id, case_status")
-        .eq("id", document.case_id)
-        .maybeSingle();
-
-    if (caseError) {
-      return NextResponse.json(
-        {
-          error: `Unable to verify document case: ${caseError.message}`,
-        },
-        {
-          status: 500,
-        },
-      );
+    // A stored public document label never unlocks a non-showcase case.
+    const isShowcase = parent.recording_access_strategy === "fully_free";
+    let membership: DocumentMembership = { eligible: false, validUntil: null };
+    if (!isShowcase) {
+      const supabase = await createClient();
+      const access = await loadCaseAccess(supabase, supabaseAdmin, parent);
+      if (!access.signedIn) return failure(401, "Please sign in to access this document.");
+      if (!access.eligible) return failure(403, "An active membership or case purchase is required to access this document.");
+      membership = { eligible: access.eligible, validUntil: access.validUntil };
     }
 
-    if (
-      !caseRecord ||
-      caseRecord.case_status !== "published"
-    ) {
-      return NextResponse.json(
-        {
-          error: "The document could not be found.",
-        },
-        {
-          status: 404,
-        },
-      );
+    const issuedAt = Date.now();
+    const expiresIn = documentUrlLifetime(isShowcase, membership, issuedAt);
+    if (expiresIn < 1 || !publishedCaseIsAvailable(parent, issuedAt)) {
+      return failure(403, "Access to this document could not be verified.");
     }
-
-    const safeFilename =
-      document.original_filename
-        ?.replace(/["\r\n]/g, "")
-        .trim() || "case-document.pdf";
-
     const command = new GetObjectCommand({
       Bucket: r2BucketName,
       Key: document.object_key,
-      ResponseContentType:
-        document.mime_type || "application/pdf",
-      ResponseContentDisposition:
-        `inline; filename="${safeFilename}"`,
+      ResponseContentType: "application/pdf",
+      ResponseContentDisposition: 'inline; filename="case-document.pdf"',
+      ResponseCacheControl: "private, no-store",
     });
-
-    const documentUrl = await getSignedUrl(
-      r2Client,
-      command,
-      {
-        expiresIn: 60 * 60,
-      },
-    );
-
+    const documentUrl = await getSignedUrl(r2Client, command, {
+      expiresIn,
+      signingDate: new Date(issuedAt),
+    });
+    // Do not return a link if authorization elapsed while signing.
+    if (Date.now() >= issuedAt + expiresIn * 1000) {
+      return failure(403, "Access to this document could not be verified.");
+    }
     const response = NextResponse.redirect(documentUrl);
     response.headers.set("Cache-Control", "private, no-store");
-
     return response;
-  } catch (error) {
-    console.error(
-      "Unable to prepare public case document:",
-      error,
-    );
-
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "The document could not be opened.",
-      },
-      {
-        status: 500,
-      },
-    );
+  } catch {
+    return failure(500, "The document could not be prepared.");
   }
 }

@@ -67,6 +67,8 @@ const sensitiveRouteCacheHeaders = [
   "/login/:path*",
   "/auth/:path*",
   "/account/:path*",
+  "/case-purchases/:path*",
+  "/api/case-purchases/:path*",
   "/admin/:path*",
 ].map((source) => ({
   source,

@@ -2,6 +2,7 @@ import Stripe from "stripe";
 import { NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { casePurchaseService } from "@/lib/case-purchase";
 
 export const runtime = "nodejs";
 
@@ -295,16 +296,26 @@ export async function POST(request: Request) {
       signature,
       webhookSecret,
     );
-  } catch (error) {
-    console.error(
-      "Stripe webhook signature verification failed:",
-      error,
-    );
+  } catch {
+    // Never log untrusted webhook payloads or signature diagnostics.
+    console.error("Stripe webhook signature verification failed.");
 
     return NextResponse.json(
       { error: "Invalid Stripe signature." },
       { status: 400 },
     );
+  }
+
+  // The raw-body signature above authenticates all purchase Event facts. Case
+  // failures return a generic retryable response; subscription processing below
+  // remains unchanged and is never invoked for a handled case payment.
+  try {
+    if (await casePurchaseService(stripe, supabaseAdmin).processEvent(event)) {
+      return NextResponse.json({ received: true }, { headers: { "Cache-Control": "private, no-store" } });
+    }
+  } catch {
+    return NextResponse.json({ error: "Case payment processing requires retry or review." },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } });
   }
 
   try {

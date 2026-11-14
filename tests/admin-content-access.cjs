@@ -1,0 +1,48 @@
+const fs=require('fs'),path=require('path'),Module=require('module');
+const base=process.cwd();
+const native=Module.createRequire(base+'/package.json'), ts=native('typescript'),React=native('react'),{renderToStaticMarkup}=native('react-dom/server');
+const cid='22222222-2222-4222-8222-222222222222', mid='11111111-1111-4111-8111-111111111111',uid='33333333-3333-4333-8333-333333333333';
+const cases=[['admin-empty',{role:'admin'},true],['admin-expired',{role:'admin',subscription:'expired'},true],['ordinary',{},false],['subscriber',{subscription:'active'},true],['purchaser',{purchase:true},'release'],['other-case-purchaser',{purchase:true,otherCase:true},false],['anonymous',{anonymous:true},false],['forged-metadata',{metadata:{role:'admin'}},false],['editor',{role:'editor'},false],['member',{role:'member'},false],['invalid-auth-admin',{role:'admin',authError:true},false],['role-query-error',{role:'admin',roleError:true},false]];
+let results=[];
+function setup(root,o){
+ const calls=[],signatures=[];
+ const parent={id:cid,slug:'synthetic',title:'Synthetic published case',case_status:o.draft?'draft':'published',published_at:new Date(Date.now()+(o.future?100000:-100000)).toISOString(),recording_access_strategy:'members_only',victim_names:[],accused_names:[],search_keywords:[]};
+ const media={id:mid,case_id:cid,title:'Synthetic recording',recording_type:'interview',mime_type:'audio/mpeg',object_key:'synthetic/private',full_object_key:'synthetic/private',access_level:'member',is_published:!o.mediaDraft,sort_order:0,is_sensitive:false};
+ const user=o.anonymous?null:{id:uid,user_metadata:o.metadata||{}};
+ const query=(table)=>{calls.push(table);let filters=[];
+  function result(single){let rows=table==='cases'?[parent]:['recordings','case_images','case_documents','public_recording_catalog','public_case_document_catalog'].includes(table)?[media]:table==='user_roles'?(o.role?[{user_id:uid,role:o.role}]:[]):table==='subscriptions'?(o.subscription?[{user_id:uid,status:o.subscription==='active'?'active':'canceled',current_period_end:new Date(Date.now()+(o.subscription==='active'?3600000:-3600000)).toISOString()}]:[]):table==='case_purchases'?(o.purchase?[{id:mid,user_id:uid,case_id:o.otherCase?mid:cid,livemode:false,currency:'usd',amount_paid_cents:1499,tax_amount_cents:0,paid_at:new Date(Date.now()-10000).toISOString(),refunded_at:null,revoked_at:null}]:[]):[];
+   for(const [kind,key,v]of filters)rows=rows.filter(r=>kind==='eq'?r[key]===v:kind==='in'?v.includes(r[key]):kind==='is'?r[key]===v:true);
+   return {data:single?(rows[0]||null):rows,error:table==='user_roles'&&o.roleError?{message:'unavailable'}:null};}
+  const q={select(){return q},eq(k,v){filters.push(['eq',k,v]);return q},in(k,v){filters.push(['in',k,v]);return q},is(k,v){filters.push(['is',k,v]);return q},order(){return q},limit(){return q},returns(){return q},lte(){return q},not(){return q},or(){return q},single:async()=>result(true),maybeSingle:async()=>result(true),then:(a,b)=>Promise.resolve(result(false)).then(a,b)};return q;};
+ const session={from:query,auth:{getUser:async()=>({data:{user},error:o.authError?{message:'invalid'}:null})},rpc:async()=>({data:[],error:null})};
+ const mocks={'server-only':{},'@/lib/stripe':{stripe:{}},'@/lib/supabase/server':{createClient:async()=>session},'@/lib/supabase/admin':{supabaseAdmin:{from:query}},'@/lib/r2':{r2BucketName:'synthetic',r2Client:{}},'@aws-sdk/s3-request-presigner':{getSignedUrl:async(c,command,options)=>{signatures.push({key:command.input.Key,...options});return 'https://synthetic.invalid/signed';}},'next/link':{__esModule:true,default:({children,...p})=>React.createElement('a',p,children)},'next/navigation':{notFound(){throw Error('NOT_FOUND')},redirect(p){throw Error('REDIRECT '+p)}}};
+ const cache={};function load(file){file=path.resolve(root,file);if(cache[file])return cache[file];const m=new Module(file);m.filename=file;m.require=id=>{if(id in mocks)return mocks[id];if(id.startsWith('@/')||id.startsWith('./')){let p=id.startsWith('@/')?path.join(root,'src',id.slice(2)):path.resolve(path.dirname(file),id);let f=['.ts','.tsx',''].map(e=>p+e).find(f=>fs.existsSync(f)&&fs.statSync(f).isFile());return load(f);}return native(id)};m._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText,file);return cache[file]=m.exports;}return{load,calls,signatures};}
+async function run(root,version,label,patched){for(const [name,o,want]of cases){const expected=want===true||want===version;for(const kind of ['recording','image','document','gallery','page','archive','admin']){
+ const f=setup(root,o);let actual,detail='';try{const req=new Request('https://synthetic.invalid/?role=admin',{method:'POST',headers:{'x-role':'admin'},body:JSON.stringify({recordingId:mid,caseId:cid,role:'admin'})}),ctx={params:Promise.resolve({id:mid})};
+ if(kind==='page'){const p=await f.load('src/app/cases/[slug]/page.tsx').default({params:Promise.resolve({slug:'synthetic'})});const html=renderToStaticMarkup(p); actual=!html.includes('View membership →')&&!html.includes('Membership required')&&!html.includes('Purchase this case');detail='rendered '+html.length+' bytes';}
+ else if(kind==='archive'){const p=await f.load('src/app/cases/page.tsx').default({searchParams:Promise.resolve({})});const html=renderToStaticMarkup(p);actual=html.includes('Member Access Active')||html.includes('Administrator Access Active');detail='rendered '+html.length+' bytes';}
+ else if(kind==='admin'){await f.load('src/app/admin/layout.tsx').default({children:React.createElement('p',null,'Synthetic admin')});actual=true;}
+ else{let r;if(kind==='recording')r=await f.load('src/app/api/public/recordings/playback-url/route.ts').POST(req);if(kind==='image')r=await f.load('src/app/api/public/case-images/[id]/view-url/route.ts').POST(req,ctx);if(kind==='document')r=await f.load('src/app/api/public/case-documents/[id]/route.ts').GET(req,ctx);if(kind==='gallery')r=await f.load('src/app/api/public/case-images/route.ts').POST(req);actual=kind==='gallery'?(await r.json()).images?.length>0:r.status<400;detail='HTTP '+r.status;if(['recording','image','document'].includes(kind)&&actual&&f.signatures.length!==1)throw Error('missing signature');}
+ }catch(e){actual=false;detail=e.message;}
+ const expectedHere=kind==='admin'?['admin','editor'].includes(o.role)&&!o.authError&&!o.roleError:kind==='archive'?o.role==='admin'&&!o.authError&&!o.roleError||o.subscription==='active':expected;
+ results.push({label,version,account:name,path:kind,expected:expectedHere,actual,pass:expectedHere===actual&&!(patched&&o.role==='admin'&&!o.authError&&!o.roleError&&f.calls.some(t=>['subscriptions','case_purchases'].includes(t))),detail});
+ }}
+
+ // Exercise every staff media/management API export with absent and forged identities.
+ const files=['src/app/api/r2/upload-url/route.ts','src/app/api/recordings/route.ts','src/app/api/recordings/[id]/route.ts','src/app/api/recordings/[id]/thumbnail/route.ts','src/app/api/recordings/playback-url/route.ts','src/app/api/case-images/route.ts','src/app/api/case-images/[id]/route.ts','src/app/api/case-images/[id]/thumbnail/route.ts','src/app/api/case-documents/route.ts','src/app/api/case-documents/[documentId]/route.ts','src/app/api/admin/cases/[id]/recording-access/route.ts','src/app/admin/cases/[id]/recordings/playback-url/route.ts'];
+ if(version==='release') files.push('src/app/api/admin/case-purchases/route.ts','src/app/api/admin/case-purchases/actions/route.ts','src/app/api/admin/case-purchases/run/route.ts');
+ for(const file of files)for(const [account,o]of [['anonymous',{anonymous:true}],['forged-metadata',{metadata:{role:'admin'}}],['member',{role:'member'}]]){
+  const f=setup(root,o);try{const m=f.load(file);for(const method of ['GET','POST','PATCH','DELETE','PUT'])if(m[method]){
+   const req=new Request('https://synthetic.invalid/?role=admin',{method,headers:{'x-role':'admin',origin:'https://synthetic.invalid'},...(method==='GET'?{}:{body:JSON.stringify({recordingId:mid,caseId:cid,role:'admin'})})});
+   const r=await m[method](req,{params:Promise.resolve({id:mid,documentId:mid})});
+   results.push({label,version,account,path:method+' '+file,pass:[401,403,404].includes(r.status)&&f.signatures.length===0,detail:'HTTP '+r.status});
+  }}catch(e){results.push({label,version,account,path:file,pass:false,detail:e.message})}
+ }
+ // Drafts must stay blocked even for admins (all media, case page).
+ for(const draft of ['draft','mediaDraft','future'])for(const kind of ['recording','image','document']){const f=setup(root,{role:'admin',[draft]:true});const req=new Request('https://synthetic.invalid',{method:'POST',body:JSON.stringify({recordingId:mid})}),ctx={params:Promise.resolve({id:mid})};const file=kind==='recording'?'recordings/playback-url':kind==='image'?'case-images/[id]/view-url':'case-documents/[id]';const m=f.load('src/app/api/public/'+file+'/route.ts');const r=await(kind==='document'?m.GET(req,ctx):m.POST(req,ctx));results.push({label,version,account:'admin-'+draft,path:kind,pass:r.status===404&&f.signatures.length===0,detail:'HTTP '+r.status});}}
+(async()=>{process.env.CASE_PURCHASE_ACCESS_ENABLED='true';process.env.CASE_PURCHASE_STRIPE_MODE='test';
+ const version=fs.existsSync(path.join(base,'src/lib/case-access.ts'))?'release':'current';
+ await run(base,version,'patched',true);
+ const failures=results.filter(r=>!r.pass);console.log(`${results.length-failures.length}/${results.length} administrator access assertions passed`);
+ if(failures.length){console.log(failures);process.exitCode=1;}
+})();

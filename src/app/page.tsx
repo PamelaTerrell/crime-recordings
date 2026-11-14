@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import HomepageFeaturedVideo from "./homepage-featured-video";
+import SiteHeader from "./_components/site-header";
+import SiteFooter from "./_components/site-footer";
 
 const siteUrl = "https://www.crimerecordings.com";
 
@@ -180,47 +181,7 @@ export default async function Home() {
 
   return (
     <main>
-      <header className="site-header">
-        <Link
-          href="/"
-          className="font-serif text-4xl font-medium tracking-[-0.03em] text-[#f4f1e9]"
-          aria-label="Crime Recordings home"
-        >
-          Crime Recordings
-        </Link>
-
-        <nav
-          className="site-nav"
-          aria-label="Primary navigation"
-        >
-          <Link href="/cases">
-            The Archive
-          </Link>
-
-          <a href="#updates">
-            Updates
-          </a>
-
-          <Link href="/membership">
-            Join for $2.99
-          </Link>
-
-          {isSignedIn ? (
-            <>
-              <span className="text-[#8fc6a3]">
-                Signed in
-              </span>
-              <Link href="/account">
-                My Account
-              </Link>
-            </>
-          ) : (
-            <Link href="/login">
-              Sign in
-            </Link>
-          )}
-        </nav>
-      </header>
+      <SiteHeader isSignedIn={isSignedIn} />
 
       {featuredRecording && featuredCase ? (
         <section
@@ -627,65 +588,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <footer className="site-footer">
-        <div className="footer-brand">
-          <Image
-            src="/crime-recordings-logo.png"
-            alt="Crime Recordings public-record true-crime archive"
-            width={240}
-            height={160}
-            className="footer-logo"
-          />
-
-          <p>
-            Crime Recordings · Real cases. Original
-            recordings.
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-4 text-sm">
-          <nav
-            className="flex flex-wrap gap-x-6 gap-y-3"
-            aria-label="Footer navigation"
-          >
-            <Link href="/">
-              Crime Recordings
-            </Link>
-
-            <Link href="/cases">
-              Case Archive
-            </Link>
-
-            <Link href="/membership">
-              Membership
-            </Link>
-
-            <Link href={isSignedIn ? "/account" : "/login"}>
-              {isSignedIn ? "My Account" : "Sign in"}
-            </Link>
-
-            <Link href="/privacy">
-              Privacy
-            </Link>
-
-            <Link href="/terms">
-              Terms
-            </Link>
-          </nav>
-
-          <div className="flex flex-col gap-2">
-            <p>
-              © {new Date().getFullYear()} Crime Recordings
-              {" "}— A Stabile USA Project
-            </p>
-
-            <p>
-              CrimeRecordings.com documents original
-              public-record material from criminal cases.
-            </p>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter isSignedIn={isSignedIn} />
     </main>
   );
 }
