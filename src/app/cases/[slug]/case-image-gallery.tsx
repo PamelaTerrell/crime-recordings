@@ -1069,148 +1069,79 @@ export default function CaseImageGallery({
 
   if (!acknowledged) {
     return (
-      <section className="border-t border-white/10 bg-[#0d1117] px-5 py-14 md:px-10 md:py-20 lg:px-16">
+      <section
+        aria-labelledby="case-image-archive-heading"
+        className="border-t border-white/10 bg-[#0d1117] px-5 py-10 md:px-10 md:py-12 lg:px-16"
+      >
         <div className="mx-auto max-w-[1500px]">
-          <div className="max-w-5xl">
-            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#e1c58f]">
-              Visual evidence
+          <div className="max-w-4xl border border-[#c8a66a]/40 bg-[#11161c] p-5 sm:p-7">
+            <p className="border-b border-[#c8a66a]/25 pb-4 text-[11px] font-bold uppercase leading-5 tracking-[0.14em] text-[#e1c58f]">
+              CRIME RECORDINGS · VISUAL RECORDS
             </p>
-
-            <h2 className="mt-5 font-serif text-5xl font-medium leading-[0.95] text-[#f4f1e9] md:text-7xl">
-              Case Image Archive
+            <h2
+              id="case-image-archive-heading"
+              className="mt-5 font-serif text-3xl font-medium leading-tight text-[#f4f1e9] sm:text-4xl"
+            >
+              Photographic Evidence Collection
             </h2>
-
-            <p className="mt-6 max-w-3xl text-lg leading-8 text-[#a8adb5]">
-              Photographs, visual
-              evidence, and
-              documented images
-              preserved from the
-              public record.
+            <p className="mt-3 max-w-3xl text-base leading-7 text-[#a8adb5]">
+              Examine original case photographs, crime-scene documentation, and visual exhibits preserved from public records.
             </p>
-          </div>
 
-          <div className="mt-9 max-w-5xl overflow-hidden border border-[#c8a66a]/40 bg-[#c8a66a]/5">
-            <div className="border-b border-[#c8a66a]/20 px-6 py-5 md:px-8">
-              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <p className="m-0 text-xs font-extrabold uppercase tracking-[0.16em] text-[#e1c58f]">
-                    Disturbing image
-                    warning
-                  </p>
-
-                  <p className="mt-2 text-sm leading-6 text-[#8f959e]">
-                    Please review
-                    this notice
-                    before entering
-                    the image
-                    archive.
-                  </p>
-                </div>
-
-                <span className="inline-flex w-fit border border-red-400/25 bg-red-400/10 px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-red-200">
-                  Sensitive visual
-                  material
-                </span>
-              </div>
-            </div>
-
-            <div className="px-6 py-7 md:px-8 md:py-8">
-              <p className="max-w-4xl text-lg leading-8 text-[#c8cbd0]">
-                This case archive
-                may contain
-                crime-scene
-                photographs,
-                injuries, evidence
-                images, or other
-                material that some
-                viewers may find
-                graphic or
-                distressing. By
-                continuing, you
-                acknowledge the
-                nature of the
-                material and choose
-                to enter the visual
-                archive.
-              </p>
-
-              <div className="mt-7 grid gap-5 border-y border-white/10 py-5 sm:grid-cols-3">
-                <div>
-                  <p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#747b84]">
-                    Archive type
-                  </p>
-
-                  <p className="mt-2 text-sm text-[#d8d9dc]">
-                    Public-record
-                    images
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#747b84]">
-                    Material
-                  </p>
-
-                  <p className="mt-2 text-sm text-[#d8d9dc]">
-                    Photographs &
-                    evidence
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#747b84]">
-                    Viewer notice
-                  </p>
-
-                  <p className="mt-2 text-sm text-[#d8d9dc]">
-                    Sensitive content
-                    possible
-                  </p>
-                </div>
-              </div>
-
-              {error ? (
-                <p
-                  role="alert"
-                  className="mt-5 border border-red-400/20 bg-red-400/5 p-4 text-sm leading-6 text-red-300"
+            <div className="mt-5 border-2 border-[#e57070] bg-[#2b1116] p-4 sm:p-5">
+              <h3 className="flex items-start gap-3 text-base font-extrabold leading-6 tracking-[0.03em] text-[#ffb4b4] sm:text-lg">
+                <svg
+                  aria-hidden="true"
+                  focusable="false"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="mt-0.5 h-6 w-6 shrink-0"
                 >
-                  {error}
-                </p>
-              ) : null}
-
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                <a
-                  href="#case-overview"
-                  className="inline-flex min-h-13 items-center justify-center border border-white/15 px-6 text-xs font-extrabold uppercase tracking-[0.1em] text-[#d8d9dc] transition hover:border-white/30 hover:bg-white/[0.03] hover:text-white"
-                >
-                  Return to case
-                </a>
-
-                <button
-                  type="button"
-                  onClick={
-                    handleAcknowledge
-                  }
-                  disabled={
-                    loading
-                  }
-                  className="inline-flex min-h-13 items-center justify-center border border-[#c8a66a] bg-[#c8a66a] px-7 text-xs font-extrabold uppercase tracking-[0.1em] text-[#111318] transition hover:bg-[#e1c58f] disabled:cursor-wait disabled:opacity-60"
-                >
-                  {loading
-                    ? "Preparing archive…"
-                    : "Enter Image Archive"}
-                </button>
-              </div>
-
-              <p className="mt-4 max-w-3xl text-xs leading-5 text-[#6f7680]">
-                Entering the archive
-                does not change your
-                membership or access
-                permissions.
-                Restricted images
-                remain protected.
+                  <path d="M10.3 3.9 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+                  <path d="M12 9v4m0 4h.01" />
+                </svg>
+                <span>WARNING: GRAPHIC CONTENT</span>
+              </h3>
+              <p id="case-image-warning" className="mt-3 text-base leading-7 text-[#ffe4e6]">
+                Some images may depict severe injuries, deceased victims, or other disturbing evidence. Viewer discretion is strongly advised.
               </p>
             </div>
+
+            {error ? (
+              <p role="alert" className="mt-5 border border-[#e57070] bg-[#2b1116] p-4 text-sm leading-6 text-[#ffe4e6]">
+                {error}
+              </p>
+            ) : null}
+
+            <p id="case-image-acknowledgment" className="mt-5 border-t border-[#c8a66a]/25 pt-5 text-sm leading-6 text-[#d8d9dc]">
+              By opening the archive, I acknowledge the graphic-content advisory and choose to view the photographs.
+            </p>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <button
+                type="button"
+                onClick={handleAcknowledge}
+                disabled={loading}
+                aria-describedby="case-image-warning case-image-acknowledgment"
+                className="inline-flex min-h-14 items-center justify-center border border-[#c8a66a] bg-[#c8a66a] px-5 py-3 text-center text-xs font-extrabold uppercase leading-6 tracking-[0.06em] transition hover:bg-[#e1c58f] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f] disabled:cursor-wait disabled:opacity-60 sm:flex-1"
+                style={{ color: "#111318" }}
+              >
+                {loading ? "Preparing archive…" : "OPEN PHOTOGRAPHIC EVIDENCE ARCHIVE →"}
+              </button>
+              <a
+                href="#case-overview"
+                className="inline-flex min-h-13 items-center justify-center border border-white/25 px-5 py-3 text-xs font-extrabold uppercase tracking-[0.1em] transition hover:border-white/50 hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f]"
+                style={{ color: "#d8d9dc" }}
+              >
+                Return to Case
+              </a>
+            </div>
+            <p className="mt-4 text-xs leading-5 text-[#a8adb5]">
+              Acknowledgment does not change your access permissions. Restricted images remain protected.
+            </p>
           </div>
         </div>
       </section>
