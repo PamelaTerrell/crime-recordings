@@ -41,6 +41,7 @@ type ImageUrlResponse = {
 
 type CaseImageGalleryProps = {
   caseId: string;
+  publishedImageCount: number | null;
 };
 
 type ImageLoadError = {
@@ -882,6 +883,7 @@ function ImageLightbox({
 
 export default function CaseImageGallery({
   caseId,
+  publishedImageCount,
 }: CaseImageGalleryProps) {
   const [
     acknowledged,
@@ -1067,6 +1069,26 @@ export default function CaseImageGallery({
   const remainingImages =
     images.slice(5);
 
+  if (publishedImageCount === null || !Number.isSafeInteger(publishedImageCount) || publishedImageCount <= 0) {
+    const empty = publishedImageCount === 0;
+    return (
+      <section className="border-t border-white/10 bg-[#0d1117] px-5 py-8 md:px-10 lg:px-16">
+        <div className="mx-auto max-w-[1500px]">
+          <div className="flex max-w-4xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p role={empty ? undefined : "status"} className="text-sm leading-6 text-[#a8adb5]">
+              {empty
+                ? "No photographs are currently available for this case."
+                : "Photograph availability could not be verified. Please reload this page."}
+            </p>
+            <a href="#case-overview" className="w-fit shrink-0 py-3 text-xs underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f]" style={{ color: "#e1c58f" }}>
+              Return to Case
+            </a>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   if (!acknowledged) {
     return (
       <section
@@ -1084,6 +1106,10 @@ export default function CaseImageGallery({
             >
               Photographic Evidence Collection
             </h2>
+            <p className="mt-4 flex flex-wrap items-baseline gap-x-2 border-l-2 border-[#c8a66a] pl-3">
+              <span className="font-serif text-3xl leading-tight text-[#e1c58f]">{publishedImageCount.toLocaleString("en-US")}</span>{" "}
+              <span className="text-sm text-[#d8d9dc]">{publishedImageCount === 1 ? "published photograph" : "published photographs"}</span>
+            </p>
             <p className="mt-3 max-w-3xl text-base leading-7 text-[#a8adb5]">
               Examine original case photographs, crime-scene documentation, and visual exhibits preserved from public records.
             </p>

@@ -86,6 +86,7 @@ function fixture(options = {}) {
     "server-only": {},
     "@/lib/case-document-access": access,
     "@/lib/case-access": caseAccess,
+    "@/lib/case-image-count": load("src/lib/case-image-count.ts"),
     "@/lib/supabase/server": { createClient: async () => session },
     "@/lib/supabase/admin": { supabaseAdmin: { from: (table) => query(table, true) } },
     "@/lib/r2": { r2Client: {}, r2BucketName: "synthetic-only" },

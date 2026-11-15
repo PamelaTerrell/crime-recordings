@@ -9,6 +9,7 @@ import PurchaseControls from "@/app/case-purchases/purchase-controls";
 import { purchaseCheckoutEnabled } from "@/lib/case-purchase";
 import PublicMediaPlayer from "./public-media-player";
 import CaseImageGallery from "./case-image-gallery";
+import { loadPublishedCaseImageCount } from "@/lib/case-image-count";
 
 type PublicCasePageProps = {
   params: Promise<{
@@ -143,8 +144,13 @@ async function getPublishedCase(slug: string) {
     }
   }
 
+  // createClient uses request-time cookies, so this count is fetched again on
+  // each page request rather than being fixed at build time or polled by clients.
+  const publishedImageCount = await loadPublishedCaseImageCount(supabase, caseItem.id);
+
   return {
     caseItem,
+    publishedImageCount,
     recordings: recordingsWithThumbnails,
     // Defense in depth: never render sensitive text even if a stale catalog
     // definition accidentally returns it. Editorial unmasking needs separate review.
@@ -303,6 +309,7 @@ export default async function PublicCasePage({
     isAuthenticated,
     hasCaseAccess,
     documentVerificationFailed,
+    publishedImageCount,
   } = result;
 
   const publicRecordings = recordings.filter(
@@ -562,7 +569,11 @@ export default async function PublicCasePage({
         </div>
       </section>
 
-      <CaseImageGallery caseId={caseItem.id} />
+      <CaseImageGallery
+        key={caseItem.id}
+        caseId={caseItem.id}
+        publishedImageCount={publishedImageCount}
+      />
 
       <section className="border-t border-white/10 bg-[#0b0f14] px-5 py-12 md:px-10 lg:px-16 lg:py-16">
         <div className="mx-auto max-w-[1500px]">
