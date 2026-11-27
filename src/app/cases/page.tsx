@@ -1,4 +1,5 @@
 import { hasVerifiedAdministrator } from "@/lib/admin-content-access";
+import { documentSubscriptionEligibility } from "@/lib/case-document-access";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -17,19 +18,28 @@ import {
 const siteUrl =
   "https://www.crimerecordings.com";
 
+const archiveSortOptions = [
+  { value: "recent", label: "Recently Added" },
+  { value: "title", label: "Alphabetical A–Z" },
+  { value: "incident-newest", label: "Incident Date — Newest First" },
+  { value: "incident-oldest", label: "Incident Date — Oldest First" },
+] as const;
+
+const archiveTitleCollator = new Intl.Collator("en", { sensitivity: "base" });
+
 type CasesArchivePageProps = {
   searchParams: Promise<{
-    q?: string;
+    q?: string | string[];
+    sort?: string | string[];
   }>;
 };
 
 export async function generateMetadata({
   searchParams,
 }: CasesArchivePageProps): Promise<Metadata> {
-  const { q = "" } = await searchParams;
+  const { q } = await searchParams;
 
-  const hasSearch =
-    q.trim().length > 0;
+  const hasSearch = typeof q === "string" && q.trim().length > 0;
 
   const title =
     "True Crime Case Archive";
@@ -204,11 +214,12 @@ async function createCaseThumbnailUrls(
 export default async function CasesArchivePage({
   searchParams,
 }: CasesArchivePageProps) {
-  const { q = "" } =
-    await searchParams;
+  const { q, sort: requestedSort } = await searchParams;
+  const sort = archiveSortOptions.find(({ value }) => value === requestedSort)?.value ?? "recent";
+  const sortByIncident = sort === "incident-newest" || sort === "incident-oldest";
+  const clearSearchHref = sort === "recent" ? "/cases" : `/cases?sort=${sort}`;
 
-  const rawSearchQuery =
-    q.trim();
+  const rawSearchQuery = typeof q === "string" ? q.trim() : "";
 
   const searchQuery =
     rawSearchQuery.toLowerCase();
@@ -239,27 +250,7 @@ export default async function CasesArchivePage({
       );
     } else {
       hasActiveMembership = (subscriptions ?? []).some(
-        (subscription) => {
-          if (
-            subscription.status !== "active" &&
-            subscription.status !== "trialing"
-          ) {
-            return false;
-          }
-
-          if (!subscription.current_period_end) {
-            return true;
-          }
-
-          const periodEnd = new Date(
-            subscription.current_period_end,
-          );
-
-          return (
-            !Number.isNaN(periodEnd.getTime()) &&
-            periodEnd.getTime() > Date.now()
-          );
-        },
+        (subscription) => documentSubscriptionEligibility(subscription).eligible,
       );
     }
   }
@@ -286,34 +277,19 @@ export default async function CasesArchivePage({
         location_city,
         location_state,
         location_country,
-        is_featured,
-        published_at,
-        created_at
+        is_featured
       `,
     )
     .eq(
       "case_status",
       "published",
     )
-    .order(
-      "is_featured",
-      {
-        ascending: false,
-      },
-    )
-    .order(
-      "published_at",
-      {
-        ascending: false,
-        nullsFirst: false,
-      },
-    )
-    .order(
-      "created_at",
-      {
-        ascending: false,
-      },
-    );
+    .order(sortByIncident ? "incident_date" : "published_at", {
+      ascending: sort === "incident-oldest",
+      nullsFirst: false,
+    })
+    .order("title", { ascending: true })
+    .order("id", { ascending: true });
 
   if (casesError) {
     throw new Error(
@@ -360,6 +336,18 @@ export default async function CasesArchivePage({
           },
         )
       : publishedCases;
+
+  const sortedCases = sort === "title"
+    ? [...filteredCases].sort((a, b) =>
+        archiveTitleCollator.compare(a.title, b.title) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+      )
+    : filteredCases;
+
+  const archiveSections = [
+    { id: "featured-cases", heading: "Featured cases", cases: sortedCases.filter((item) => item.is_featured) },
+    { id: "case-listings", heading: "Case listings", cases: sortedCases.filter((item) => !item.is_featured) },
+  ];
 
   const caseIds =
     filteredCases.map(
@@ -731,9 +719,10 @@ export default async function CasesArchivePage({
       <section className="border-b border-white/10 bg-[#0b0f14] px-5 py-5 md:px-10 md:py-6 lg:px-16">
         <div className="mx-auto max-w-[1500px]">
           <form
+            key={JSON.stringify([rawSearchQuery, sort])}
             action="/cases"
             method="get"
-            className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]"
+            className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(15rem,17rem)_auto]"
           >
             <div>
               <label
@@ -756,11 +745,30 @@ export default async function CasesArchivePage({
               />
             </div>
 
+            <div className="min-w-0">
+              <label
+                htmlFor="case-sort"
+                className="mb-3 block text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#8f959e]"
+              >
+                Sort by
+              </label>
+              <select
+                id="case-sort"
+                name="sort"
+                defaultValue={sort}
+                className="min-h-14 w-full border border-white/15 bg-[#080b0f] px-3 text-base text-[#f4f1e9] scheme-dark focus-visible:outline-2 focus-visible:outline-[#c8a66a]"
+              >
+                {archiveSortOptions.map(({ value, label }) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </div>
+
             <button
               type="submit"
-              className="min-h-14 self-end border border-[#c8a66a] bg-[#c8a66a] px-7 text-xs font-extrabold uppercase tracking-[0.12em] text-[#111318] transition hover:bg-[#e1c58f]"
+              className="min-h-14 self-end border border-[#c8a66a] bg-[#c8a66a] px-7 text-xs font-extrabold uppercase tracking-[0.12em] text-[#111318] transition hover:bg-[#e1c58f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8a66a]"
             >
-              Search cases
+              Apply
             </button>
           </form>
 
@@ -778,7 +786,7 @@ export default async function CasesArchivePage({
               </p>
 
               <Link
-                href="/cases"
+                href={clearSearchHref}
                 className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#e1c58f] transition hover:text-[#f4f1e9]"
               >
                 Clear search
@@ -799,10 +807,18 @@ export default async function CasesArchivePage({
       {/* CASE ARCHIVE */}
       <section className="px-5 py-8 md:px-10 md:py-10 lg:px-16">
         <div className="mx-auto max-w-[1500px]">
-          {filteredCases.length >
-          0 ? (
-            <div className="grid gap-4">
-              {filteredCases.map(
+          {filteredCases.length > 0 ? archiveSections.filter(({ cases }) => cases.length > 0).map(({ id, heading, cases }) => (
+            <section
+              key={id}
+              aria-labelledby={id}
+              className={id === "featured-cases"
+                ? "mb-10 grid gap-4 border border-[#c8a66a]/40 bg-[#c8a66a]/5 p-3 last:mb-0 sm:p-4"
+                : "grid gap-4"}
+            >
+              <h2 id={id} className="border-b border-[#c8a66a]/40 pb-3 font-serif text-3xl text-[#e1c58f]">
+                {heading}
+              </h2>
+              {cases.map(
                 (
                   caseItem,
                   index,
@@ -850,7 +866,7 @@ export default async function CasesArchivePage({
                         caseItem.id
                       }
                       href={`/cases/${caseItem.slug}`}
-                      className="group block overflow-hidden border border-white/10 bg-[#0d1218] transition hover:border-[#c8a66a]/35 hover:bg-[#111821]"
+                      className="group block overflow-hidden border border-white/10 bg-[#0d1218] transition hover:border-[#c8a66a]/35 hover:bg-[#111821] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8a66a]"
                       aria-label={`Open ${caseItem.title}`}
                     >
                       <article className="grid sm:grid-cols-[clamp(10rem,28vw,13.75rem)_minmax(0,1fr)] xl:grid-cols-[56px_220px_minmax(280px,1.4fr)_minmax(160px,0.65fr)_minmax(150px,0.62fr)_minmax(150px,0.62fr)_42px] xl:items-center">
@@ -931,11 +947,11 @@ export default async function CasesArchivePage({
                             ) : null}
                           </div>
 
-                          <h2 className="m-0 font-serif text-2xl font-medium leading-tight tracking-[-0.02em] text-[#f4f1e9] transition group-hover:text-[#e1c58f] md:text-3xl">
+                          <h3 className="m-0 font-serif text-2xl font-medium leading-tight tracking-[-0.02em] text-[#f4f1e9] transition group-hover:text-[#e1c58f] md:text-3xl">
                             {
                               caseItem.title
                             }
-                          </h2>
+                          </h3>
 
                           {caseItem.subtitle ? (
                             <p className="mt-2 line-clamp-2 text-sm leading-6 text-[#a8adb5]">
@@ -1115,8 +1131,8 @@ export default async function CasesArchivePage({
                   );
                 },
               )}
-            </div>
-          ) : searchQuery ? (
+            </section>
+          )) : searchQuery ? (
             /* NO SEARCH RESULTS */
             <div className="grid min-h-[40vh] place-items-center border border-white/10 bg-[#10151b] px-6 py-16 text-center">
               <div className="max-w-2xl">
@@ -1143,7 +1159,7 @@ export default async function CasesArchivePage({
                 </p>
 
                 <Link
-                  href="/cases"
+                  href={clearSearchHref}
                   className="mt-8 inline-flex min-h-12 items-center justify-center border border-[#c8a66a] px-6 text-xs font-extrabold uppercase tracking-[0.12em] text-[#e1c58f] transition hover:bg-[#c8a66a] hover:text-[#111318]"
                 >
                   View all cases
