@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { hasVerifiedAdministrator } from "@/lib/admin-content-access";
+import BulkImageUpload from "./bulk-image-upload";
 import ImageUploadForm from "./image-upload-form";
 
 type NewImagePageProps = {
@@ -38,6 +40,12 @@ export default async function NewImagePage({
   if (!caseRecord) {
     notFound();
   }
+
+  const administrator = await hasVerifiedAdministrator(supabase);
+  const { data: lastImage, error: orderError } = administrator ? await supabase
+    .from("case_images").select("sort_order").eq("case_id", id)
+    .order("sort_order", { ascending: false }).limit(1).maybeSingle() : { data: null, error: null };
+  if (orderError) throw new Error("Unable to load the case image order.");
 
   const location = [
     caseRecord.location_city,
@@ -103,7 +111,15 @@ export default async function NewImagePage({
         </div>
       </header>
 
-      <ImageUploadForm caseId={caseRecord.id} />
+      {administrator ? (
+        <>
+          <BulkImageUpload caseId={caseRecord.id} firstOrder={lastImage ? lastImage.sort_order + 1 : 0} />
+          <details className="mt-8 border border-white/10 p-4">
+            <summary className="min-h-11 cursor-pointer py-2 text-[#e1c58f]">Use the single-image uploader</summary>
+            <ImageUploadForm caseId={caseRecord.id} />
+          </details>
+        </>
+      ) : <ImageUploadForm caseId={caseRecord.id} />}
     </main>
   );
 }

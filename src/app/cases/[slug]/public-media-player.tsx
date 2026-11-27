@@ -118,8 +118,8 @@ export default function PublicMediaPlayer({
           src={playbackUrl}
           className={
             featured
-              ? "max-h-[85vh] min-h-[55vh] w-full bg-black object-contain"
-              : "max-h-[75vh] w-full border border-white/10 bg-black"
+              ? "public-video public-video-featured"
+              : "public-video border border-white/10"
           }
         >
           Your browser does not support video playback.
@@ -128,12 +128,12 @@ export default function PublicMediaPlayer({
     }
 
     return (
-      <div className="border border-white/10 bg-[#10151b] p-4">
+      <div className="border border-white/10 bg-[#10151b] p-2 sm:p-4">
         <audio
           controls
           preload="metadata"
           src={playbackUrl}
-          className="w-full"
+          className="block w-full min-w-0 max-w-full"
         >
           Your browser does not support audio playback.
         </audio>

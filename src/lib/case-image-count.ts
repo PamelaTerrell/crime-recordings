@@ -25,3 +25,20 @@ export async function loadPublishedCaseImageCount(
     return null;
   }
 }
+
+/** Both totals come from one request/snapshot; a partial/failed result is unknown. */
+export async function loadPublishedCaseVisualCounts(
+  session: Pick<SupabaseClient, "rpc">, caseId: string,
+): Promise<{ imageCount: number; exhibitCount: number } | null> {
+  try {
+    const { data, error } = await session.rpc("get_published_case_visual_counts")
+      .select("case_id,image_count,photographic_exhibit_count").eq("case_id", caseId).maybeSingle();
+    if (error || !data || data.case_id !== caseId) return null;
+    const parse = (value: unknown) => {
+      if (typeof value !== "number" && !(typeof value === "string" && /^\d+$/.test(value))) return null;
+      const n = Number(value); return Number.isSafeInteger(n) && n >= 0 ? n : null;
+    };
+    const imageCount = parse(data.image_count), exhibitCount = parse(data.photographic_exhibit_count);
+    return imageCount === null || exhibitCount === null ? null : { imageCount, exhibitCount };
+  } catch { return null; }
+}

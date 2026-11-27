@@ -32,7 +32,7 @@ export default async function MembershipPage() {
 
   return (
     <main className="min-h-screen bg-[#080b0f] text-[#f4f1e9]">
-      <header className="flex min-h-24 items-center justify-between gap-6 border-b border-white/10 px-5 py-5 md:px-10 lg:px-16">
+      <header className="public-page-header flex min-h-24 items-center justify-between gap-6 border-b border-white/10 px-5 py-5 md:px-10 lg:px-16">
         <Link
           href="/"
           className="font-serif text-2xl font-medium tracking-tight"
@@ -40,7 +40,7 @@ export default async function MembershipPage() {
           Crime Recordings
         </Link>
 
-        <nav className="flex items-center gap-5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]">
+        <nav className="public-page-nav flex items-center gap-5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]">
           <Link
             href="/cases"
             className="transition hover:text-[#e1c58f]"
@@ -82,13 +82,13 @@ export default async function MembershipPage() {
       </header>
 
       <section className="px-5 py-20 md:px-10 lg:px-16 lg:py-28">
-        <div className="mx-auto grid max-w-[1400px] gap-14 lg:grid-cols-[minmax(0,1fr)_430px] lg:items-start lg:gap-24">
+        <div className="mx-auto grid max-w-[1400px] gap-14 min-[840px]:grid-cols-[minmax(0,1fr)_minmax(0,0.78fr)] min-[840px]:items-start xl:grid-cols-[minmax(0,1fr)_430px] xl:gap-24">
           <div>
             <p className="mb-5 text-xs font-extrabold uppercase tracking-[0.24em] text-[#e1c58f]">
               Crime Recordings membership
             </p>
 
-            <h1 className="m-0 max-w-5xl font-serif text-[clamp(4rem,9vw,8rem)] font-medium leading-[0.9] tracking-[-0.055em]">
+            <h1 className="m-0 max-w-5xl font-serif text-[clamp(2.75rem,9vw,8rem)] font-medium leading-[0.9] tracking-[-0.055em] [overflow-wrap:anywhere]">
               Go beyond the public excerpts.
             </h1>
 
@@ -115,13 +115,13 @@ export default async function MembershipPage() {
             </div>
           </div>
 
-          <aside className="border border-[#c8a66a]/40 bg-[#10151b] p-7 md:p-9 lg:sticky lg:top-8">
+          <aside className="border border-[#c8a66a]/40 bg-[#10151b] p-5 sm:p-7 md:p-9 lg:sticky lg:top-8">
             <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#e1c58f]">
               Introductory membership
             </p>
 
             <div className="mt-7 flex items-end gap-3">
-              <span className="font-serif text-7xl leading-none text-[#f4f1e9]">
+              <span className="font-serif text-[clamp(3.5rem,7vw,4.5rem)] leading-none text-[#f4f1e9]">
                 $2.99
               </span>
 

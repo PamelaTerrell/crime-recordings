@@ -77,6 +77,9 @@ a {
 }
 
 .site-nav a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
   padding: 10px 0;
   transition:
     color 180ms ease,
@@ -738,6 +741,7 @@ background 180ms ease,
   margin: 0 auto;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 7px;
   padding: 0 0 13px;
 }
@@ -746,7 +750,7 @@ background 180ms ease,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
+  min-height: 44px;
   border-radius: 9px;
   padding: 0 12px;
   color: #96969c;
@@ -1750,17 +1754,7 @@ background 180ms ease,
   }
 
   .admin-nav {
-    overflow-x: auto;
     padding-bottom: 12px;
-    scrollbar-width: none;
-  }
-
-  .admin-nav::-webkit-scrollbar {
-    display: none;
-  }
-
-  .admin-nav a {
-    flex: 0 0 auto;
   }
 
   .admin-nav .admin-view-site {
@@ -2149,13 +2143,14 @@ background 180ms ease,
 
 .site-nav a {
   display: flex;
-  min-height: 42px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
   padding: 9px;
   border: 1px solid var(--border);
   background: #10151b;
-  font-size: 9px;
+  font-size: 0.8125rem;
+  line-height: 1.25;
   text-align: center;
 }
 
@@ -2163,7 +2158,7 @@ background 180ms ease,
 
 
   .hero {
-    padding: 85px 20px 75px;
+    padding: clamp(2.5rem, 10vw, 5.3125rem) 20px 75px;
   }
 
   .hero h1 {
@@ -2259,4 +2254,55 @@ background 180ms ease,
 .account-signout {
   width: 100%;
 }
+}
+/* Public headers share a wrapping layout on narrow displays. */
+.public-page-header,
+.public-page-nav {
+  flex-wrap: wrap;
+}
+
+.public-page-nav :is(a, button) {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+
+.site-nav :is(a, button):focus-visible,
+.public-page-nav :is(a, button):focus-visible,
+.admin-nav a:focus-visible {
+  outline: 2px solid var(--accent-light);
+  outline-offset: 3px;
+}
+
+.public-video {
+  display: block;
+  width: 100%;
+  max-height: 75vh;
+  max-height: 75svh;
+  object-fit: contain;
+  background: #000;
+}
+
+.public-video-featured {
+  max-height: 85vh;
+  max-height: 85svh;
+}
+
+@media (max-width: 720px) {
+  .public-page-header,
+  .public-page-nav {
+    column-gap: 1rem;
+    row-gap: 0.25rem;
+  }
+
+  .auth-card,
+  .account-card {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (min-width: 36rem) and (max-width: 45rem) {
+  .site-nav {
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  }
 }

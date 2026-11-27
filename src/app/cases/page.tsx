@@ -606,7 +606,7 @@ export default async function CasesArchivePage({
   return (
     <main className="min-h-screen bg-[#080b0f] text-[#f4f1e9]">
       {/* HEADER */}
-      <header className="flex min-h-20 items-center justify-between gap-6 border-b border-white/10 px-5 py-4 md:px-10 lg:px-16">
+      <header className="public-page-header flex min-h-20 items-center justify-between gap-6 border-b border-white/10 px-5 py-4 md:px-10 lg:px-16">
         <Link
           href="/"
           className="font-serif text-2xl font-medium tracking-tight text-[#f4f1e9]"
@@ -615,7 +615,7 @@ export default async function CasesArchivePage({
         </Link>
 
         <nav
-          className="flex items-center gap-5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]"
+          className="public-page-nav flex items-center gap-5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]"
           aria-label="Primary navigation"
         >
           <Link
@@ -853,9 +853,9 @@ export default async function CasesArchivePage({
                       className="group block overflow-hidden border border-white/10 bg-[#0d1218] transition hover:border-[#c8a66a]/35 hover:bg-[#111821]"
                       aria-label={`Open ${caseItem.title}`}
                     >
-                      <article className="grid md:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[56px_220px_minmax(280px,1.4fr)_minmax(160px,0.65fr)_minmax(150px,0.62fr)_minmax(150px,0.62fr)_42px] lg:items-center">
+                      <article className="grid sm:grid-cols-[clamp(10rem,28vw,13.75rem)_minmax(0,1fr)] xl:grid-cols-[56px_220px_minmax(280px,1.4fr)_minmax(160px,0.65fr)_minmax(150px,0.62fr)_minmax(150px,0.62fr)_42px] xl:items-center">
                         {/* NUMBER */}
-                        <div className="hidden px-5 font-serif text-lg text-[#8d744b] lg:block">
+                        <div className="hidden px-5 font-serif text-lg text-[#8d744b] xl:block">
                           {String(
                             index + 1,
                           ).padStart(
@@ -892,7 +892,7 @@ export default async function CasesArchivePage({
                             </div>
                           )}
 
-                          <span className="absolute left-3 top-3 border border-white/15 bg-black/75 px-2 py-1 font-serif text-sm text-[#c8a66a] backdrop-blur-sm lg:hidden">
+                          <span className="absolute left-3 top-3 border border-white/15 bg-black/75 px-2 py-1 font-serif text-sm text-[#c8a66a] backdrop-blur-sm xl:hidden">
                             {String(
                               index + 1,
                             ).padStart(
@@ -952,7 +952,7 @@ export default async function CasesArchivePage({
                           ) : null}
 
                           {/* MOBILE META */}
-                          <div className="mt-5 grid gap-4 border-t border-white/10 pt-4 text-sm md:grid-cols-2 lg:hidden">
+                          <div className="mt-5 grid gap-4 border-t border-white/10 pt-4 text-sm md:grid-cols-2 xl:hidden">
                             <div>
                               <span className="block text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#666d76]">
                                 Location
@@ -1026,7 +1026,7 @@ export default async function CasesArchivePage({
                         </div>
 
                         {/* DESKTOP LOCATION */}
-                        <div className="hidden px-4 text-sm leading-6 text-[#c8cbd0] lg:block">
+                        <div className="hidden px-4 text-sm leading-6 text-[#c8cbd0] xl:block">
                           <span className="mb-1 block text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#666d76]">
                             Location
                           </span>
@@ -1037,7 +1037,7 @@ export default async function CasesArchivePage({
                         </div>
 
                         {/* DESKTOP DATE */}
-                        <div className="hidden px-4 text-sm leading-6 text-[#c8cbd0] lg:block">
+                        <div className="hidden px-4 text-sm leading-6 text-[#c8cbd0] xl:block">
                           <span className="mb-1 block text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#666d76]">
                             Incident
                           </span>
@@ -1048,7 +1048,7 @@ export default async function CasesArchivePage({
                         </div>
 
                         {/* DESKTOP ARCHIVE COUNTS */}
-                        <div className="hidden px-4 lg:block">
+                        <div className="hidden px-4 xl:block">
                           <span className="mb-2 block text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#666d76]">
                             Archive
                           </span>
@@ -1103,7 +1103,7 @@ export default async function CasesArchivePage({
                         </div>
 
                         {/* ARROW */}
-                        <div className="hidden justify-end pr-5 text-xl text-[#c8a66a] transition-transform group-hover:translate-x-1 lg:flex">
+                        <div className="hidden justify-end pr-5 text-xl text-[#c8a66a] transition-transform group-hover:translate-x-1 xl:flex">
                           <span
                             aria-hidden="true"
                           >

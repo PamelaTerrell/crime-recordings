@@ -202,7 +202,7 @@ export async function DELETE(
 
     const { data: caseImage, error: imageError } = await supabase
       .from("case_images")
-      .select("id, case_id, object_key, is_public_teaser")
+      .select("id, case_id, object_key, is_public_teaser, upload_pending, upload_expires_at")
       .eq("id", id)
       .maybeSingle();
 
@@ -218,6 +218,10 @@ export async function DELETE(
         { error: "The case image could not be found." },
         { status: 404 },
       );
+    }
+
+    if (caseImage.upload_pending || (caseImage.upload_expires_at && Date.parse(caseImage.upload_expires_at) > Date.now())) {
+      return NextResponse.json({ error: "Finish the image upload or wait for its upload link to expire before deleting." }, { status: 409 });
     }
 
     if (caseImage.is_public_teaser) {

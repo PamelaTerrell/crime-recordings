@@ -2,7 +2,7 @@ import Link from "next/link";
 
 type SiteHeaderProps = {
   isSignedIn?: boolean;
-  currentPage?: "home" | "about";
+  currentPage?: "home" | "about" | "unsolved";
 };
 
 export default function SiteHeader({
@@ -20,6 +20,12 @@ export default function SiteHeader({
       </Link>
       <nav className="site-nav" aria-label="Primary navigation">
         <Link href="/cases">The Archive</Link>
+        <Link
+          href="/unsolved"
+          aria-current={currentPage === "unsolved" ? "page" : undefined}
+        >
+          Unsolved Cases
+        </Link>
         <Link
           href="/about"
           aria-current={currentPage === "about" ? "page" : undefined}

@@ -151,13 +151,28 @@ def public_catalog_snapshot():
 
 
 def main():
-    branch=subprocess.check_output(['git','branch','--show-current'],cwd=ROOT,text=True).strip()
-    require(branch=='feature/case-purchases-phase-ab','wrong working branch')
+    require(not list(ROOT.glob('.env*')), 'use an isolated source copy without environment files')
     require(not (ROOT/'supabase/migrations/20261025000000_case_purchases.sql').exists(),'obsolete purchase migration must remain disabled')
-    require(hashlib.sha256((ROOT/'supabase/migrations/20261026000000_public_case_document_catalog.sql').read_bytes()).hexdigest()=='8019603ff0cf7bc85bf53159cdd80564aea7eca992e62dbcd1f124bd18b47b71','deployed document catalog changed')
-    history=subprocess.check_output(['git','ls-tree','-r','--name-only','HEAD','supabase/migrations'],cwd=ROOT,text=True).splitlines()
-    original={p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in history}
-    for p in history:require((ROOT/p).read_bytes()==subprocess.check_output(['git','show','086bae6:'+p],cwd=ROOT),'historical migration changed')
+    original = {
+        "supabase/migrations/20260830000000_create_checkout_attempts.sql": "2ccfae0fa0f6e4e9c95fe5278572a1012e8bcd770dab8693f7664d64ae385ecd",
+        "supabase/migrations/20260831000000_add_public_archive_counts_and_teasers.sql": "75b63ce5ad4e4d8cfe0d2d0d369917b81603894bf0876bd0d4088d2c816232e0",
+        "supabase/migrations/20260831010000_add_case_image_public_teasers.sql": "74d3909785d3a42c30ab7dfaeb5347ec242ce78bc74ddc24e45c82ed7d39e694",
+        "supabase/migrations/20261008000000_add_free_featured_recording.sql": "87470a6fbbf6862f463790e589680cfca0e85dc0d00c43bd61773cc88c87a26c",
+        "supabase/migrations/20261008010000_set_case_recording_access_strategy.sql": "45c8928f17981a88de8fe1a39caaecfc5e672b15af6c5686dfbfe5fdf4105d62",
+        "supabase/migrations/20261008020000_enforce_case_recording_access.sql": "e8564bdb27dcc1dd4db4d5aa18d6782b2d027b2117473b9378517c2a065b667f",
+        "supabase/migrations/20261008030000_coordinate_recording_writes.sql": "624bc4d4cc65fd2f08dbb44893b97a172594439d8b765f14047b2512ffd6336f",
+        "supabase/migrations/20261008040000_public_recording_catalog.sql": "7d1ae597e5e12f49d98d75df51cbe44c6c0c3e7e86b1ff227191a42dbbd866a8",
+        "supabase/migrations/20261026000000_public_case_document_catalog.sql": "8019603ff0cf7bc85bf53159cdd80564aea7eca992e62dbcd1f124bd18b47b71",
+        "supabase/migrations/20261027000000_case_purchases.sql": "20dbb0b930d9680c810edb5930567d4be1df29685ef9391a1512a67300088f87",
+        "supabase/migrations/20261028000000_case_checkout_terminal_reconciliation.sql": "26e68feda1e11a13d3884d901758b42f323d383bd948a355721528da654aaf7d",
+        "supabase/migrations/20261029000000_case_purchase_operations.sql": "6b98805a863001ffaad55fbabaa076cc32ca62c58291f40a483029329f0f4e04",
+        "supabase/migrations/20261030000000_case_purchase_refund_charge_classification.sql": "7c1e5dc0add18e1c7d800d5884aa7ebe2d66bd8916c4b5348db5303ca8ada2a6",
+        "supabase/migrations/20261031000000_case_checkout_declined_charge_compatibility.sql": "6abf5d4b6180240c2873aafd1cfee6a901cdccdbb66357a9fd9b9c8538ad6b5e",
+        "supabase/migrations/20261115000000_case_document_photographic_exhibits.sql": "b657bc550c3e0da9d1b499bfce046c1cf5b763203bd7edfd501d6885ac016219",
+        "supabase/migrations/20261123000000_unsolved_cases.sql": "a6606a73aedb92d6062af10aa38d5e2aadaf7147c486e6dfc47e3c7bec22f09e",
+    }
+    for path, digest in original.items():
+        require(hashlib.sha256((ROOT/path).read_bytes()).hexdigest()==digest, 'historical migration changed: '+path)
     print(json.dumps({'safety_gate':'planned_local_only','host':'Unix socket /var/run/postgresql INSIDE '+CONTAINER,
        'port':5432,'database':DATABASE,'container':CONTAINER,'volume':VOLUME,'network':'none','published_ports':[],
        'image':IMAGE,'credentials':'generated synthetic only','internal_generated_gateway_connection_urls':'--gateway' in sys.argv,'host_mounts':False,'supabase_cli':False}),flush=True)
@@ -189,6 +204,16 @@ def main():
         import gateway
         gateway.prepare(sys.modules[__name__])
     bootstrap()
+    if '--fresh-only' in sys.argv:
+        before=baseline_snapshot()
+        for filename in ['20261027000000_case_purchases.sql','20261028000000_case_checkout_terminal_reconciliation.sql','20261029000000_case_purchase_operations.sql','20261030000000_case_purchase_refund_charge_classification.sql','20261031000000_case_checkout_declined_charge_compatibility.sql','20261109000000_case_purchase_inclusive_pricing.sql']:
+            sql('SET ROLE postgres;\n'+(ROOT/'supabase/migrations'/filename).read_text())
+            check(True,'fresh install: '+filename)
+        check(sql("SELECT count(*) FROM pg_attribute WHERE attrelid IN ('public.case_checkout_attempts'::regclass,'public.case_purchases'::regclass) AND attname='pricing_model' AND attnotnull;")=='2','fresh pricing classifications NOT NULL')
+        check(sql("SELECT count(*) FROM public.case_purchases;")=='0','fresh install fabricates no entitlement')
+        check(baseline_snapshot()==before,'fresh install preserves subscription baseline')
+        print(json.dumps({'result':'passed','mode':'fresh-only','checks':COUNT}),flush=True)
+        return
     document_before=document_snapshot()
     before=baseline_snapshot()
     body=MIGRATION.read_text().strip()
@@ -222,6 +247,10 @@ def main():
     path=ROOT/'tests/case-purchases-local/operations.py'
     spec=importlib.util.spec_from_file_location('operations_scenarios',path)
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);module.run(sys.modules[__name__])
+    for filename in ['20261030000000_case_purchase_refund_charge_classification.sql','20261031000000_case_checkout_declined_charge_compatibility.sql']:
+        sql('SET ROLE postgres;\n'+(ROOT/'supabase/migrations'/filename).read_text())
+    import inclusive
+    inclusive.run(sys.modules[__name__])
     if '--gateway' in sys.argv:
         gateway.run(sys.modules[__name__])
     check(document_snapshot()==document_before,'deployed document catalog definition, grants, masking and synthetic data unchanged')

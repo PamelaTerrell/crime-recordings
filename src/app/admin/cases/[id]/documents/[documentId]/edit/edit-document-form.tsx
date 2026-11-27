@@ -19,6 +19,7 @@ type DocumentRecord = {
   access_level: AccessLevel;
   is_published: boolean;
   is_sensitive: boolean;
+  is_photographic_exhibit: boolean;
   sort_order: number;
   original_filename: string;
   mime_type: string;
@@ -100,6 +101,8 @@ export default function EditDocumentForm({
     documentRecord.is_sensitive,
   );
 
+  const [isPhotographicExhibit, setIsPhotographicExhibit] = useState(documentRecord.is_photographic_exhibit === true);
+
   const [sortOrder, setSortOrder] = useState(
     documentRecord.sort_order,
   );
@@ -156,6 +159,7 @@ export default function EditDocumentForm({
             accessLevel,
             isPublished,
             isSensitive,
+            isPhotographicExhibit,
             sortOrder,
           }),
         },
@@ -402,6 +406,14 @@ export default function EditDocumentForm({
             only signed-in members may open the PDF.
           </p>
         </div>
+
+        <label className="flex min-h-12 cursor-pointer items-start gap-4">
+          <input type="checkbox" checked={isPhotographicExhibit} onChange={event => setIsPhotographicExhibit(event.target.checked)} disabled={pending} className="mt-1 h-5 w-5 shrink-0 accent-[#c8a66a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f]" />
+          <span>
+            <strong className="block text-[#f4f1e9]">Classify as a photographic PDF exhibit</strong>
+            <small className="mt-1 block leading-6 text-[#a8adb5]">Select for PDFs that contain evidence photographs. When published, the PDF appears in Documents and the Photographic Evidence Collection. You can change this without uploading another file.</small>
+          </span>
+        </label>
 
         <label className="flex cursor-pointer items-start gap-4">
           <input

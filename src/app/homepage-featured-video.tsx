@@ -139,13 +139,13 @@ export default function HomepageFeaturedVideo({
         aria-label={title}
         onLoadedMetadata={startPreview}
         onEnded={startPreview}
-        className="max-h-[85vh] min-h-[45vh] w-full bg-black object-contain md:min-h-[65vh]"
+        className="public-video public-video-featured"
       >
         Your browser does not support video playback.
       </video>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/75 to-transparent px-5 pb-16 pt-24 md:px-10 lg:px-16">
-        <div className="mx-auto flex max-w-[1500px] items-end justify-between gap-6">
+      <div className="bg-[#080b0f] px-5 py-4 md:px-10 lg:px-16">
+        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-4">
           <div>
             <p className="mb-2 text-xs font-extrabold uppercase tracking-[0.2em] text-[#e1c58f]">
               Featured case

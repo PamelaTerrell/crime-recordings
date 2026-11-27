@@ -92,6 +92,7 @@ export default async function AdminLayout({
 
         <nav className="admin-nav" aria-label="Administration">
           <Link href="/admin">Dashboard</Link>
+          {role === "admin" && <Link href="/admin/unsolved">Unsolved Cases</Link>}
           {role === "admin" ? <Link href="/admin/purchases">Case purchases</Link> : null}
           
           <Link href="/admin/cases/new" className="admin-nav-primary">

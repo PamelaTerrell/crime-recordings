@@ -13,6 +13,7 @@ type CreateDocumentBody = {
   accessLevel?: unknown;
   isPublished?: unknown;
   isSensitive?: unknown;
+  isPhotographicExhibit?: unknown;
   sortOrder?: unknown;
   objectKey?: unknown;
   originalFilename?: unknown;
@@ -154,6 +155,10 @@ export async function POST(request: Request) {
       typeof body.isSensitive === "boolean"
         ? body.isSensitive
         : false;
+
+    if (body.isPhotographicExhibit !== undefined && typeof body.isPhotographicExhibit !== "boolean") {
+      return NextResponse.json({ error: "The photographic exhibit setting must be true or false." }, { status: 400 });
+    }
 
     const sortOrder =
       typeof body.sortOrder === "number" &&
@@ -454,6 +459,7 @@ export async function POST(request: Request) {
           access_level: body.accessLevel,
           is_published: isPublished,
           is_sensitive: isSensitive,
+          is_photographic_exhibit: body.isPhotographicExhibit === true,
           sort_order: sortOrder,
           object_key: objectKey,
           original_filename: originalFilename,

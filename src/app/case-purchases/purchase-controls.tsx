@@ -5,7 +5,7 @@ import styles from "./purchase-controls.module.css";
 
 type Result = { state?: string; checkoutUrl?: string; reviewRequired?: boolean; error?: string };
 const messages: Record<string, string> = {
-  owned: "You own this case. Access includes future published recordings, images and documents.",
+  owned: "You have access to this case, including future eligible additions.",
   refunded: "This payment was fully refunded. Its case access has been revoked.",
   suspended: "This purchase is suspended pending review. Contact support for help.",
   pending: "Payment confirmation is pending. Do not start another payment while we verify it.",
@@ -49,12 +49,13 @@ export default function PurchaseControls({ caseId, signedIn, success = false, sh
     <section className={styles.card} aria-label="One-time case purchase">
       <div className={styles.offer}>
         <p className={styles.eyebrow}>{owned ? "Your case archive" : "One-time case access"}</p>
-        <h2 className={styles.heading}>{owned ? "This case is yours." : "Unlock this case for $14.99"}</h2>
+        <h2 className={styles.heading}>{owned ? "You have permanent case access." : "Unlock this case for $14.99"}</h2>
         <p className={styles.description}>
-          One payment. No recurring charges. Access this case’s available recordings,
-          photographs, documents, and future published additions.
+          One payment. No recurring charges. Permanent access includes future eligible
+          additions. Download and keep eligible recordings, photographs, and documents
+          for personal, lawful use. Copyright and redistribution rights remain with their holders.
         </p>
-        <p className={styles.terms}>Ongoing access to this case, subject to our <Link href="/terms">access terms</Link>. Applicable tax is shown at checkout.</p>
+        <p className={styles.terms}>Ongoing access to this case, subject to our <Link href="/terms">access terms</Link>. $14.99 total, including applicable sales tax.</p>
         {showcase ? <p className={styles.notice}>This case is currently the free showcase. No purchase is needed for current public access.</p> : null}
         {success ? <p className={styles.notice}>Your return from checkout does not confirm payment. Access unlocks only after verified payment.</p> : null}
         {result.state && result.state !== "not_purchased" ? <p role="status" className={styles.status}>{messages[result.state] ?? "Checkout is ready."}</p> : null}

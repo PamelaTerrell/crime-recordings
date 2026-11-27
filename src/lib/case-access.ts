@@ -1,3 +1,4 @@
+import { purchaseTotal } from "@/lib/case-purchase-pricing";
 import { hasVerifiedAdministrator } from "@/lib/admin-content-access";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -42,7 +43,7 @@ export async function loadCaseAccess(
   const mode = process.env.CASE_PURCHASE_STRIPE_MODE;
   if (mode !== "test" && mode !== "live") throw new Error("Case access verification unavailable.");
   const { data: purchase, error } = await financial.from("case_purchases")
-    .select("id,user_id,case_id,livemode,currency,amount_paid_cents,tax_amount_cents,paid_at,refunded_at,revoked_at")
+    .select("id,user_id,case_id,livemode,currency,amount_paid_cents,tax_amount_cents,pricing_model,paid_at,refunded_at,revoked_at")
     .eq("user_id", user.id).eq("case_id", parent.id).eq("livemode", mode === "live")
     .is("refunded_at", null).is("revoked_at", null).limit(1).maybeSingle();
   if (error) throw new Error("Case access verification unavailable.");
@@ -51,7 +52,8 @@ export async function loadCaseAccess(
   if (purchase.user_id !== user.id || purchase.case_id !== parent.id || purchase.livemode !== (mode === "live") ||
       purchase.currency !== "usd" || purchase.refunded_at !== null || purchase.revoked_at !== null ||
       !Number.isInteger(purchase.tax_amount_cents) || purchase.tax_amount_cents < 0 ||
-      purchase.amount_paid_cents !== 1499 + purchase.tax_amount_cents || !Number.isFinite(paidAt) || paidAt > now) return denied;
+      purchaseTotal(purchase.pricing_model, purchase.tax_amount_cents) === null ||
+      purchase.amount_paid_cents !== purchaseTotal(purchase.pricing_model, purchase.tax_amount_cents) || !Number.isFinite(paidAt) || paidAt > now) return denied;
   return { signedIn: true, eligible: true, source: "purchase", validUntil: null };
 }
 

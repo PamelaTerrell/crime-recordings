@@ -1,3 +1,4 @@
+import { purchaseTotal, type PurchasePricingModel } from "@/lib/case-purchase-pricing";
 import "server-only";
 import type Stripe from "stripe";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -5,7 +6,7 @@ import { publishedCaseIsAvailable } from "@/lib/case-document-access";
 
 const KIND = "case_access_v2";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ATTEMPT_FIELDS = "id,user_id,original_user_id,case_id,original_case_id,livemode,status,created_at,stripe_checkout_session_id,stripe_payment_intent_id,stripe_price_id,stripe_account_id,checkout_origin,checkout_expires_at,automatic_tax_enabled";
+const ATTEMPT_FIELDS = "id,user_id,original_user_id,case_id,original_case_id,livemode,status,created_at,stripe_checkout_session_id,stripe_payment_intent_id,stripe_price_id,stripe_account_id,checkout_origin,checkout_expires_at,automatic_tax_enabled,pricing_model";
 export class PurchaseError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
@@ -13,7 +14,7 @@ type Attempt = {
   id: string; user_id: string | null; original_user_id: string; case_id: string | null; original_case_id: string;
   livemode: boolean; status: string; created_at: string; stripe_checkout_session_id: string | null;
   stripe_payment_intent_id: string | null; stripe_price_id: string; stripe_account_id: string;
-  checkout_origin: string; checkout_expires_at: string; automatic_tax_enabled: boolean;
+  checkout_origin: string; checkout_expires_at: string; automatic_tax_enabled: boolean; pricing_model: PurchasePricingModel;
 };
 const identifier = (v: string | { id: string } | null | undefined) => typeof v === "string" ? v : v?.id ?? null;
 const requireFact = (ok: unknown) => { if (!ok) throw new PurchaseError(503, "Payment verification requires review. Please contact support."); };
@@ -72,11 +73,11 @@ export function casePurchaseService(payments: Stripe, db: SupabaseClient) {
     const result = await db.from("case_checkout_attempts").select(ATTEMPT_FIELDS).eq("id", id).maybeSingle();
     requireFact(!result.error && result.data); return result.data as Attempt;
   }
-  async function price(id: string, tax: boolean) {
+  async function price(id: string, tax: boolean, model: PurchasePricingModel = "inclusive") {
     const cfg = config(); const value = await payments.prices.retrieve(id);
     requireFact(value.active && value.livemode === cfg.live && value.type === "one_time" && !value.recurring &&
       value.currency === "usd" && value.unit_amount === 1499 && value.billing_scheme === "per_unit" && !value.custom_unit_amount &&
-      (!tax || value.tax_behavior === "exclusive"));
+      value.tax_behavior === model);
     if (tax) {
       const settings = await payments.tax.settings.retrieve();
       const registrations = await payments.tax.registrations.list({ status: "active", limit: 1 });
@@ -112,7 +113,7 @@ export function casePurchaseService(payments: Stripe, db: SupabaseClient) {
     requireFact(!items.has_more && items.data.length === 1 && item.quantity === 1 && item.price?.id === a.stripe_price_id &&
       item.price?.unit_amount === 1499 && item.price.currency === "usd" && item.price.type === "one_time" &&
       item.amount_subtotal === 1499 && item.amount_discount === 0 && subtotal === 1499);
-    requireFact(Number.isInteger(tax) && tax! >= 0 && total === 1499 + tax! && (a.automatic_tax_enabled || tax === 0) &&
+    requireFact(Number.isInteger(tax) && tax! >= 0 && total === purchaseTotal(a.pricing_model, tax!) && (a.automatic_tax_enabled || tax === 0) &&
       (s.payment_status !== "paid" || !a.automatic_tax_enabled || s.automatic_tax.status === "complete"));
     await rpc("bind_case_checkout_session", { p_attempt_id: a.id, p_facts: {
       session_id: s.id, payment_intent_id: identifier(s.payment_intent), livemode: s.livemode, mode: s.mode,
@@ -407,14 +408,14 @@ export function casePurchaseService(payments: Stripe, db: SupabaseClient) {
     if (!purchaseCheckoutEnabled()) throw new PurchaseError(404, "Case purchases are not available.");
     await eligibleCase(caseId); requireFact(UUID.test(userId));
     const cfg = await account(); await price(cfg.price, cfg.tax);
-    const a = await rpc("claim_case_purchase_checkout", { p_user_id: userId, p_case_id: caseId, p_livemode: cfg.live,
-      p_price_id: cfg.price, p_account_id: cfg.account, p_origin: cfg.origin, p_automatic_tax: cfg.tax }) as Attempt;
-    requireFact(a.user_id === userId && a.case_id === caseId && a.livemode === cfg.live && a.stripe_account_id === cfg.account);
+    const a = await rpc("claim_case_purchase_checkout_priced", { p_user_id: userId, p_case_id: caseId, p_livemode: cfg.live,
+      p_price_id: cfg.price, p_account_id: cfg.account, p_origin: cfg.origin, p_automatic_tax: cfg.tax, p_pricing_model: "inclusive" }) as Attempt;
+    requireFact(["inclusive", "exclusive"].includes(a.pricing_model) && a.user_id === userId && a.case_id === caseId && a.livemode === cfg.live && a.stripe_account_id === cfg.account);
     if (a.stripe_checkout_session_id) return recover(a);
     if (Date.now() - Date.parse(a.created_at) > 10 * 60 * 1000) return recover(a);
     // Every parameter is fixed on the durable attempt. No email/client fields or
     // current URL/price settings enter a retry. Never retry creates after 10 min.
-    await price(a.stripe_price_id, a.automatic_tax_enabled);
+    await price(a.stripe_price_id, a.automatic_tax_enabled, a.pricing_model);
     const s = await payments.checkout.sessions.create({ mode: "payment", line_items: [{ price: a.stripe_price_id, quantity: 1 }],
       client_reference_id: a.original_user_id, metadata: metadata(a), payment_intent_data: { metadata: metadata(a) },
       success_url: `${a.checkout_origin}/case-purchases/success?caseId=${a.original_case_id}`,
@@ -428,13 +429,13 @@ export function casePurchaseService(payments: Stripe, db: SupabaseClient) {
   }
   async function status(userId: string, caseId: string) {
     await eligibleCase(caseId); const cfg = config();
-    const purchase = await db.from("case_purchases").select("revoked_at,refunded_at,refunded_amount_cents,refund_review_required,amount_paid_cents,tax_amount_cents,currency,paid_at")
+    const purchase = await db.from("case_purchases").select("revoked_at,refunded_at,refunded_amount_cents,refund_review_required,amount_paid_cents,tax_amount_cents,pricing_model,currency,paid_at")
       .eq("user_id", userId).eq("case_id", caseId).eq("livemode", cfg.live).order("revoked_at", { ascending: true, nullsFirst: true })
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     requireFact(!purchase.error);
     if (purchase.data) {
       const p = purchase.data;
-      requireFact(p.currency === "usd" && p.amount_paid_cents === 1499 + p.tax_amount_cents && Number.isFinite(Date.parse(p.paid_at)) && Date.parse(p.paid_at) <= Date.now());
+      requireFact(p.currency === "usd" && purchaseTotal(p.pricing_model, p.tax_amount_cents) !== null && p.amount_paid_cents === purchaseTotal(p.pricing_model, p.tax_amount_cents) && Number.isFinite(Date.parse(p.paid_at)) && Date.parse(p.paid_at) <= Date.now());
       return { state: p.refunded_at && p.refunded_amount_cents >= p.amount_paid_cents ? "refunded" : p.revoked_at ? "suspended" : "owned", reviewRequired: p.refund_review_required };
     }
     const a = await db.from("case_checkout_attempts").select("status").eq("user_id", userId).eq("case_id", caseId).eq("livemode", cfg.live)

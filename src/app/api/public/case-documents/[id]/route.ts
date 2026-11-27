@@ -10,6 +10,7 @@ import {
   type DocumentMembership,
 } from "@/lib/case-document-access";
 
+import { evidenceAttachment, evidenceDownloadLifetime, publicEvidenceDownload } from "@/lib/evidence-download";
 import { loadCaseAccess } from "@/lib/case-access";
 
 const privateNoStoreHeaders = { "Cache-Control": "private, no-store" };
@@ -19,11 +20,12 @@ function failure(status: number, error: string) {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const { id } = await params;
+    const download = new URL(request.url).searchParams.get("download") === "1";
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
       return failure(404, "The document could not be found.");
     }
@@ -31,7 +33,7 @@ export async function GET(
     // Privileged metadata stays server-side; no key or URL is returned before
     // independent publication and session-based authorization checks succeed.
     const { data: document, error } = await supabaseAdmin.from("case_documents")
-      .select("id, case_id, object_key, is_published")
+      .select("id, case_id, object_key, is_published, title, is_sensitive")
       .eq("id", id).maybeSingle();
     if (error) return failure(500, "The document could not be prepared.");
     if (!document || !document.is_published || !document.case_id || !document.object_key?.trim()) {
@@ -48,8 +50,9 @@ export async function GET(
 
     // A stored public document label never unlocks a non-showcase case.
     const isShowcase = parent.recording_access_strategy === "fully_free";
+    const publiclyAllowed = isShowcase && (!download || (document.is_sensitive === false && publicEvidenceDownload("document", id)));
     let membership: DocumentMembership = { eligible: false, validUntil: null };
-    if (!isShowcase) {
+    if (!publiclyAllowed) {
       const supabase = await createClient();
       const access = await loadCaseAccess(supabase, supabaseAdmin, parent);
       if (!access.signedIn) return failure(401, "Please sign in to access this document.");
@@ -58,7 +61,8 @@ export async function GET(
     }
 
     const issuedAt = Date.now();
-    const expiresIn = documentUrlLifetime(isShowcase, membership, issuedAt);
+    const lifetime = documentUrlLifetime(publiclyAllowed, membership, issuedAt);
+    const expiresIn = download ? Math.min(lifetime, evidenceDownloadLifetime) : lifetime;
     if (expiresIn < 1 || !publishedCaseIsAvailable(parent, issuedAt)) {
       return failure(403, "Access to this document could not be verified.");
     }
@@ -66,7 +70,9 @@ export async function GET(
       Bucket: r2BucketName,
       Key: document.object_key,
       ResponseContentType: "application/pdf",
-      ResponseContentDisposition: 'inline; filename="case-document.pdf"',
+      ResponseContentDisposition: download
+        ? evidenceAttachment(document.is_sensitive === false ? document.title : null, document.object_key, "document")
+        : 'inline; filename="case-document.pdf"',
       ResponseCacheControl: "private, no-store",
     });
     const documentUrl = await getSignedUrl(r2Client, command, {

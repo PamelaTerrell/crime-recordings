@@ -18,9 +18,11 @@ function load(relative, mocks = {}) {
   const instance = new Module(filename);
   instance.filename = filename;
   instance.require = (id) => {
+    if (id === "@/lib/case-purchase-pricing") return load("src/lib/case-purchase-pricing.ts");
     if (id === "server-only") return {};
-    if (id === "@/lib/admin-content-access") return { hasVerifiedAdministrator: async () => false };
     if (Object.hasOwn(mocks, id)) return mocks[id];
+    if (id === "@/lib/admin-content-access") return { hasVerifiedAdministrator: async () => false };
+    if (id === "./case-documents") return load("src/app/cases/[slug]/case-documents.tsx", mocks);
     if (id.startsWith("@/") || id.startsWith("./")) throw new Error(`Unmocked application import: ${id}`);
     return nativeRequire(id);
   };
@@ -48,7 +50,7 @@ function fixture(options = {}) {
     access_level: "member", is_sensitive: false, mime_type: "application/pdf", file_size_bytes: 100, sort_order: 0 }];
   const media = { ...document, full_object_key: "private/synthetic.mp3", duration_seconds: 120, ...options.media };
   const purchases = options.purchase ? [{ id: "paid-row", user_id: user.id, case_id: caseId, livemode: false,
-    currency: "usd", amount_paid_cents: 1499, tax_amount_cents: 0, paid_at: after(-10000), refunded_at: null,
+    currency: "usd", amount_paid_cents: 1499, tax_amount_cents: 0, pricing_model: "exclusive", paid_at: after(-10000), refunded_at: null,
     revoked_at: null, refund_review_required: false, ...options.purchase }] : [];
   const query = (table, admin = false) => {
     const item = { table, admin, filters: [] }; calls.push(item);
@@ -56,7 +58,7 @@ function fixture(options = {}) {
       if (options.queryError === table) return { data: null, error: { message: "INTERNAL SECRET DETAIL" } };
       let data = table === "cases" ? (options.missingCase ? [] : [parent]) :
         table === "case_documents" ? (options.missingDocument ? [] : [document]) :
-        table === "case_purchases" ? purchases : ["recordings", "case_images"].includes(table) ? [media] : table === "subscriptions" ? subscriptions : table === "public_case_document_catalog" ? catalog : [];
+        table === "case_purchases" ? purchases : ["recordings", "case_images"].includes(table) ? [media] : table === "user_roles" && options.role ? [{ user_id: user.id, role: options.role }] : table === "subscriptions" ? subscriptions : table === "public_case_document_catalog" ? catalog : [];
       for (const [kind, field, value] of item.filters) {
         data = data.filter((row) => ["eq", "is"].includes(kind) ? row[field] === value : value.includes(row[field]));
       }
@@ -81,11 +83,14 @@ function fixture(options = {}) {
     return { data: { user: options.user === undefined ? user : options.user }, error: options.authError ? new Error("AUTH SECRET") : null };
   } } };
   const mocks = {
+    "./case-documents": { __esModule: true, default: (props) => React.createElement(load("src/app/cases/[slug]/case-documents.tsx", mocks).default, props) },
     "@/lib/case-purchase": { purchaseCheckoutEnabled: () => false },
     "@/app/case-purchases/purchase-controls": { __esModule: true, default: () => null },
     "server-only": {},
     "@/lib/case-document-access": access,
     "@/lib/case-access": caseAccess,
+    "@/lib/evidence-download": load("src/lib/evidence-download.ts"),
+    "./evidence-download-link": load("src/app/cases/[slug]/evidence-download-link.tsx"),
     "@/lib/case-image-count": load("src/lib/case-image-count.ts"),
     "@/lib/supabase/server": { createClient: async () => session },
     "@/lib/supabase/admin": { supabaseAdmin: { from: (table) => query(table, true) } },
@@ -101,6 +106,12 @@ function fixture(options = {}) {
     "./public-media-player": { __esModule: true, default: () => null },
     "./case-image-gallery": { __esModule: true, default: () => null },
   };
+  if (options.role) {
+    mocks["@/lib/case-access"] = load("src/lib/case-access.ts", {
+      ...mocks,
+      "@/lib/admin-content-access": load("src/lib/admin-content-access.ts", mocks),
+    });
+  }
   return { calls, signatures, mocks, parent };
 }
 
@@ -197,6 +208,9 @@ for (const [label, options, canOpen] of [
     const page = load("src/app/cases/[slug]/page.tsx", f.mocks);
     const html = renderToStaticMarkup(await page.default({ params: Promise.resolve({ slug: "sample" }) }));
     assert.match(html, /report/); assert.match(html, /1 published.*document/s);
+    assert.match(html, /1 document available/);
+    assert.match(html, /<details class="group mt-4">/);
+    assert.match(html, /<summary[^>]*>.*View case documents.*Hide case documents/s);
     assert.equal(html.includes(`/api/public/case-documents/${id}`), canOpen);
     assert.doesNotMatch(html, /object_key|private\/synthetic|synthetic-signature/);
     assert(!f.calls.some((call) => call.table === "case_documents"));
@@ -205,6 +219,28 @@ for (const [label, options, canOpen] of [
     assert(!catalog.filters.some((filter) => filter[1] === "access_level"));
   });
 }
+test("document collection counts existing rows and retains their display order", async (t) => {
+  t.mock.method(Date, "now", () => now);
+  const f = fixture({ catalog: [
+    { id, case_id: caseId, title: "Court filing", access_level: "member", is_sensitive: false, file_size_bytes: 100 },
+    { id: "second", case_id: caseId, title: "Exhibit index", access_level: "member", is_sensitive: false, file_size_bytes: 200 },
+  ] });
+  const page = load("src/app/cases/[slug]/page.tsx", f.mocks);
+  const html = renderToStaticMarkup(await page.default({ params: Promise.resolve({ slug: "sample" }) }));
+  assert.match(html, /2 documents available/);
+  assert.match(html, /<details[^>]*>.*Court filing.*Exhibit index.*<\/details>/s);
+  assert.equal(f.signatures.length, 0);
+});
+
+test("empty document collection keeps the notice without a disclosure control", async (t) => {
+  t.mock.method(Date, "now", () => now);
+  const f = fixture({ catalog: [] });
+  const page = load("src/app/cases/[slug]/page.tsx", f.mocks);
+  const html = renderToStaticMarkup(await page.default({ params: Promise.resolve({ slug: "sample" }) }));
+  assert.match(html, /No documents have been published for this case/);
+  assert.doesNotMatch(html, /View case documents|Hide case documents/);
+});
+
 test("page does not reveal a future-published case", async (t) => {
   t.mock.method(Date, "now", () => now);
   const f = fixture({ parent: { published_at: after(1) } });
@@ -267,6 +303,14 @@ const accessScenarios = [
   ["subscriber with refunded purchase", { purchase: { refunded_at: after(-1), revoked_at: after(-1) } }, 200],
   ["obsolete 199-cent purchase", { subscription: null, purchase: { amount_paid_cents: 199 } }, 403],
   ["taxed purchase", { subscription: null, purchase: { amount_paid_cents: 1619, tax_amount_cents: 120 } }, 200],
+  ["inclusive taxed purchase", { subscription: null, purchase: { pricing_model: "inclusive", amount_paid_cents: 1499, tax_amount_cents: 120 } }, 200],
+  ["inclusive tax added incorrectly", { subscription: null, purchase: { pricing_model: "inclusive", amount_paid_cents: 1619, tax_amount_cents: 120 } }, 403],
+  ["inclusive tax exceeds total", { subscription: null, purchase: { pricing_model: "inclusive", tax_amount_cents: 1500 } }, 403],
+  ["unknown pricing model", { subscription: null, purchase: { pricing_model: "forged" } }, 403],
+  ["inclusive future material", { subscription: null, purchase: { pricing_model: "inclusive", tax_amount_cents: 120, paid_at: after(-100000) }, document: { created_at: after(-1) } }, 200],
+  ["inclusive other user", { subscription: null, purchase: { pricing_model: "inclusive", tax_amount_cents: 120, user_id: "other" } }, 403],
+  ["inclusive other case", { subscription: null, purchase: { pricing_model: "inclusive", tax_amount_cents: 120, case_id: "other" } }, 403],
+  ["inclusive refunded", { subscription: null, purchase: { pricing_model: "inclusive", tax_amount_cents: 120, refunded_at: after(-1), revoked_at: after(-1) } }, 403],
   ["wrong currency", { subscription: null, purchase: { currency: "eur" } }, 403],
   ["wrong Stripe mode", { subscription: null, purchase: { livemode: true } }, 403],
   ["unpaid/future record", { subscription: null, purchase: { paid_at: after(100) } }, 403],
@@ -353,3 +397,52 @@ test("purchaser image gallery receives only published display fields and exact-c
   assert.equal(body.hasCaseAccess, true); assert.equal(body.hasMemberAccess, false); assert.equal(body.images.length, 1);
   assert.doesNotMatch(JSON.stringify(body), /object_key|full_object_key|private\/synthetic/);
 });
+
+for (const kind of ["document", "image", "recording"]) {
+  const scenarios = [
+    ...accessScenarios.filter(([label]) => label !== "showcase anonymous"),
+    ["verified administrator", { subscription: null, role: "admin" }, 200],
+    ["public viewing is not download permission", { user: null, parent: { recording_access_strategy: "fully_free" } }, 401],
+    ["allowlisted public file", { user: null, parent: { recording_access_strategy: "fully_free" }, publicDownload: true }, 200],
+    ["allowlisting cannot expose a protected file", { user: null, publicDownload: true }, 401],
+    ["allowlisting cannot expose sensitive or disturbing visual material", { user: null, parent: { recording_access_strategy: "fully_free" }, publicDownload: true, sensitive: true }, kind === "recording" ? 200 : 401],
+  ];
+  for (const [label, options, expected] of scenarios) {
+    test(`${kind} attachment: ${label}`, async t => {
+      purchaseMode(t);
+      t.mock.method(Date, "now", () => now);
+      const key = "PUBLIC_EVIDENCE_DOWNLOADS";
+      const previous = process.env[key];
+      t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+      process.env[key] = options.publicDownload ? `${kind}:${id}` : "";
+      const f = fixture({
+        ...options,
+        document: { title: 'Résumé";\r\nExample', is_sensitive: Boolean(options.sensitive), ...options.document },
+        media: { ...(kind === "image" && { object_key: "private/synthetic.png" }), title: 'Résumé";\r\nExample', is_disturbing: Boolean(options.sensitive), ...options.media },
+      });
+      const request = new Request("https://local.invalid/?download=1&caseId=untrusted");
+      let response;
+      if (kind === "document") {
+        response = await load("src/app/api/public/case-documents/[id]/route.ts", f.mocks)
+          .GET(request, { params: Promise.resolve({ id }) });
+      } else {
+        const delivery = load("src/lib/case-media-delivery.ts", f.mocks);
+        response = await load("src/app/api/public/evidence/[kind]/[id]/download/route.ts", {
+          "@/lib/case-media-delivery": delivery,
+        }).GET(request, { params: Promise.resolve({ kind, id }) });
+      }
+      assert.equal(response.status, expected === 200 ? 307 : expected);
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      assert.equal(f.signatures.length, expected === 200 ? 1 : 0);
+      if (expected === 200) {
+        const signed = f.signatures[0];
+        assert.match(signed.input.ResponseContentDisposition, /^attachment; filename="resume-example\.(pdf|mp3|png)"$/);
+        assert.equal(signed.input.ResponseCacheControl, "private, no-store");
+        assert(signed.expiresIn > 0 && signed.expiresIn <= 120);
+      } else {
+        assert.equal(response.headers.get("location"), null);
+        assert.doesNotMatch(await response.text(), /SECRET|object_key|private\/synthetic/);
+      }
+    });
+  }
+}

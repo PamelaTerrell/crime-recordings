@@ -74,6 +74,7 @@ export default async function EditDocumentPage({
         access_level,
         is_published,
         is_sensitive,
+        is_photographic_exhibit,
         sort_order,
         original_filename,
         mime_type,

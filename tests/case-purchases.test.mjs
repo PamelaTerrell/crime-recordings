@@ -11,6 +11,7 @@ const native = createRequire(import.meta.url);
 function load(file, mocks = {}) {
   const filename = path.resolve(file), instance = new Module(filename);
   instance.require = id => {
+    if (id === "@/lib/case-purchase-pricing") return load("src/lib/case-purchase-pricing.ts");
     if (id === "@/lib/admin-content-access") return { hasVerifiedAdministrator: async () => false };
     if (id === "server-only") return {};
     if (id.endsWith(".module.css")) return { __esModule: true, default: {} };
@@ -23,6 +24,7 @@ function load(file, mocks = {}) {
   } }).outputText, filename);
   return instance.exports;
 }
+const subscriptionSync = load("src/lib/subscription-sync.ts");
 const documentAccess = load("src/lib/case-document-access.ts");
 const purchaseModule = load("src/lib/case-purchase.ts", { "@/lib/case-document-access": documentAccess });
 const uid = "11111111-1111-4111-8111-111111111111", cid = "22222222-2222-4222-8222-222222222222";
@@ -41,9 +43,9 @@ function fixture() {
   const time = Math.floor(Date.now()/1000), calls = [], events = [], refunds = [], disputes = [], purchases = [], upserts = [];
   const a = { id: aid, user_id: uid, original_user_id: uid, case_id: cid, original_case_id: cid, livemode: false, status: "creating",
     created_at: new Date(time*1000).toISOString(), stripe_price_id: "price_local", stripe_account_id: "acct_local", checkout_origin: "http://127.0.0.1:3000",
-    automatic_tax_enabled: false, checkout_expires_at: new Date((time+3600)*1000).toISOString(), stripe_checkout_session_id: null, stripe_payment_intent_id: null };
+    automatic_tax_enabled: false, pricing_model: "inclusive", checkout_expires_at: new Date((time+3600)*1000).toISOString(), stripe_checkout_session_id: null, stripe_payment_intent_id: null };
   const metadata = { purchase_type: "case_access_v2", case_checkout_attempt_id: aid, user_id: uid, case_id: cid };
-  const price = { id: "price_local", active: true, livemode: false, type: "one_time", recurring: null, currency: "usd", unit_amount: 1499, billing_scheme: "per_unit", custom_unit_amount: null, tax_behavior: "exclusive" };
+  const price = { id: "price_local", active: true, livemode: false, type: "one_time", recurring: null, currency: "usd", unit_amount: 1499, billing_scheme: "per_unit", custom_unit_amount: null, tax_behavior: "inclusive" };
   const s = { id: "cs_local", object: "checkout.session", metadata, mode: "payment", subscription: null, client_reference_id: uid,
     customer: null, livemode: false, currency: "usd", total_details: { amount_discount: 0, amount_tax: 0 },
     automatic_tax: { enabled: false, status: null }, allow_promotion_codes: false, discounts: [], amount_subtotal: 1499,
@@ -53,13 +55,14 @@ function fixture() {
     currency: "usd", customer: null, latest_charge: "ch_local" };
   const charge = { balance_transaction: null, failure_balance_transaction: null, id: "ch_local", paid: true, captured: true, livemode: false, currency: "usd", amount: 1499, payment_intent: "pi_local" };
   const item = { quantity: 1, price, amount_subtotal: 1499, amount_discount: 0 };
+  let subscriptionRow = null;
   let claimed = false, createFail = false, bindFail = false, rpcFail = null;
   const parent = { id: cid, slug: "synthetic", case_status: "published", published_at: new Date((time-100)*1000).toISOString(), recording_access_strategy: "members_only" };
   const db = {
     from(table) {
       const filters=[];let update, max;
       const rows=()=> {
-        let rows = table === "cases" ? [parent] : table === "case_checkout_attempts" ? (claimed ? [a] : []) : table === "case_purchases" ? purchases : [];
+        let rows = table === "cases" ? [parent] : table === "case_checkout_attempts" ? (claimed ? [a] : []) : table === "case_purchases" ? purchases : table === "subscriptions" && subscriptionRow ? [subscriptionRow] : [];
         for (const [key,val,kind] of filters) rows=rows.filter(r => kind === "in" ? val.includes(r[key]) : r[key]===val);
         if (update) rows.forEach(r=>Object.assign(r,update));
         return max ? rows.slice(0,max) : rows;
@@ -67,7 +70,7 @@ function fixture() {
       const q={ select(){return q;},eq(k,v){filters.push([k,v]);return q;},in(k,v){filters.push([k,v,"in"]);return q;},
         order(){return q;},limit(v){max=v;return q;},update(v){update=v;return q;},
         async maybeSingle(){return {data:rows()[0]??null,error:null};},
-        upsert(v,opts){upserts.push({table,value:v,opts});return Promise.resolve({error:null});},
+        upsert(v,opts){upserts.push({table,value:v,opts});subscriptionRow={...v,id:"local",updated_at:"version"};return q;},
         then(resolve,reject){return Promise.resolve({data:rows(),error:null}).then(resolve,reject);},
       };return q;
     },
@@ -75,7 +78,7 @@ function fixture() {
       calls.push({name,args:structuredClone(args)});
       if (name === "claim_case_refund_observation") return {data:String(++observationVersion),error:null};
       if (rpcFail) { const code=rpcFail;rpcFail=null;return {data:null,error:{code,message:"synthetic retry"}}; }
-      if (name === "claim_case_purchase_checkout") { claimed=true;return {data:structuredClone(a),error:null}; }
+      if (name === "claim_case_purchase_checkout_priced") { claimed=true;return {data:structuredClone(a),error:null}; }
       if (name === "bind_case_checkout_session") {
         if(bindFail) throw new Error("synthetic persistence interruption");
         a.stripe_checkout_session_id=args.p_facts.session_id;a.stripe_payment_intent_id=args.p_facts.payment_intent_id;if(a.status==="creating")a.status="open";
@@ -107,7 +110,7 @@ function fixture() {
   };
   const service=purchaseModule.casePurchaseService(stripe,db);
   const event=(type="checkout.session.completed",object=s,id="evt_local")=>({id,object:"event",type,created:time,livemode:false,data:{object:structuredClone(object)}});
-  const mocks={"@/lib/stripe":{stripe},"@/lib/supabase/admin":{supabaseAdmin:db},"@/lib/case-purchase":purchaseModule,
+  const mocks={"@/lib/stripe":{stripe},"@/lib/supabase/admin":{supabaseAdmin:db},"@/lib/case-purchase":purchaseModule,"@/lib/subscription-sync":subscriptionSync,
     "@/lib/supabase/server":{createClient:async()=>({auth:{getUser:async()=>({data:{user:{id:uid}},error:null})}})}};
   return {a,s,pi,charge,parent,item,price,metadata,calls,events,refunds,disputes,purchases,upserts,stripe,service,event,mocks,createCalls,
     setCreateFailure:v=>{createFail=v;},setBindFailure:v=>{bindFail=v;},setRpcFailure:v=>{rpcFail=v;}};
@@ -146,14 +149,14 @@ for(const [label,mutate] of [
   ["feature disabled",()=>{process.env.CASE_PURCHASE_CHECKOUT_ENABLED="false";}],
   ["mode/key mismatch",()=>{process.env.CASE_PURCHASE_STRIPE_MODE="live";}],
 ]) test(`checkout rejects ${label} without creating a Session`,async t=>{env(t);const f=fixture();mutate(f);await assert.rejects(f.service.checkout(uid,cid));assert.equal(f.createCalls.length,0);});
-test("automatic tax requires active settings, registrations and exclusive tax price",async t=>{
+test("automatic tax requires active settings, registrations and inclusive tax price",async t=>{
   env(t);process.env.CASE_PURCHASE_AUTOMATIC_TAX_ENABLED="true";const f=fixture();f.a.automatic_tax_enabled=true;f.s.automatic_tax.enabled=true;await f.service.checkout(uid,cid);
   assert.equal(f.createCalls[0].params.automatic_tax.enabled,true);
-  for(const bad of ["settings","registrations","inclusive"]) {
+  for(const bad of ["settings","registrations","exclusive"]) {
     const g=fixture();g.a.automatic_tax_enabled=true;
     if(bad==="settings")g.stripe.tax.settings.retrieve=async()=>({status:"pending"});
     if(bad==="registrations")g.stripe.tax.registrations.list=async()=>({data:[]});
-    if(bad==="inclusive")g.price.tax_behavior="inclusive";
+    if(bad==="exclusive")g.price.tax_behavior="exclusive";
     await assert.rejects(g.service.checkout(uid,cid));assert.equal(g.createCalls.length,0);
   }
 });
@@ -210,7 +213,7 @@ test("recovery requires authenticated ownership and retrieved genuine Event, nev
   await assert.rejects(f.service.recoverForUser("other",cid));f.events.push(f.event());await f.service.recoverForUser(uid,cid);assert.equal(paymentCalls(f).length,1);
 });
 test("RPC serialization/deadlock failure retries identical facts",async t=>{
-  env(t);for(const code of ["40001","40P01"]) {const f=fixture();f.setRpcFailure(code);await f.service.checkout(uid,cid);const claims=f.calls.filter(c=>c.name==="claim_case_purchase_checkout");assert.equal(claims.length,2);assert.deepEqual(claims[0].args,claims[1].args);}
+  env(t);for(const code of ["40001","40P01"]) {const f=fixture();f.setRpcFailure(code);await f.service.checkout(uid,cid);const claims=f.calls.filter(c=>c.name==="claim_case_purchase_checkout_priced");assert.equal(claims.length,2);assert.deepEqual(claims[0].args,claims[1].args);}
 });
 test("HTTP rejects anonymous callers, cross-site POSTs and browser financial/identity fields",async t=>{
   env(t);const f=fixture();const h=load("src/lib/case-purchase-http.ts",f.mocks);
@@ -231,15 +234,16 @@ test("webhook requires genuine raw-body HMAC before processing and rejects tampe
 for(const [label,change]of[["wrong event mode",e=>{e.livemode=true;}],["connected account",e=>{e.account="acct_other";}]]) {
   test(`signed purchase rejects ${label}`,async t=>{env(t);const f=fixture();await paid(f);const e=f.event();change(e);await assert.rejects(f.service.processEvent(e));assert.equal(paymentCalls(f).length,0);});
 }
-test("subscription webhook semantics remain unchanged for every existing subscription event",async t=>{
-  env(t);const f=fixture();const sub={id:"sub_local",metadata:{user_id:uid},status:"active",customer:"cus_local",cancel_at_period_end:false,
+test("every subscription lifecycle event reaches membership synchronization without a case payment",async t=>{
+  env(t);const f=fixture();const sub={id:"sub_local",metadata:{user_id:uid},status:"active",customer:"cus_local",livemode:false,cancel_at_period_end:false,
     items:{data:[{current_period_start:100,current_period_end:200,price:{id:"price_subscription"}}]}};
+  f.stripe.subscriptions.retrieve=async()=>sub;
   const route=load("src/app/api/stripe/webhook/route.ts",f.mocks);
   for(const type of ["customer.subscription.created","customer.subscription.updated","customer.subscription.deleted","customer.subscription.paused","customer.subscription.resumed"]) {
     const payload=JSON.stringify(f.event(type,sub,"evt_sub"));const sig=real.webhooks.generateTestHeaderString({payload,secret:process.env.STRIPE_WEBHOOK_SECRET});
     assert.equal((await route.POST(new Request("http://local.invalid",{method:"POST",headers:{"stripe-signature":sig},body:payload}))).status,200);
   }
-  assert.equal(f.upserts.length,5);assert.equal(f.upserts[0].opts.onConflict,"stripe_subscription_id");assert.equal(f.upserts[0].value.current_period_end,new Date(200000).toISOString());
+  assert.equal(f.upserts.length,1);assert.equal(f.upserts[0].opts.onConflict,"user_id");assert.equal(f.upserts[0].value.current_period_end,new Date(200000).toISOString());
   assert.equal(paymentCalls(f).length,0);assert.equal(f.createCalls.length,0);
 });
 test("one-time purchase UI distinguishes monthly membership and never trusts success redirect",()=>{
@@ -263,11 +267,11 @@ test("recovery can resume only the authenticated user's existing verified Checko
   await assert.rejects(f.service.recoverForUser("99999999-9999-4999-8999-999999999999",cid));
 });
 test("subscription Checkout completion and expiration use the existing subscription branch",async t=>{
-  env(t);const f=fixture();const sub={id:"sub_existing",metadata:{user_id:uid},status:"trialing",customer:"cus_existing",cancel_at_period_end:false,
+  env(t);const f=fixture();const sub={id:"sub_existing",metadata:{user_id:uid},status:"trialing",customer:"cus_existing",livemode:false,cancel_at_period_end:false,
     items:{data:[{current_period_start:100,current_period_end:200,price:{id:"price_membership"}}]}};
   f.stripe.subscriptions.retrieve=async()=>sub;const route=load("src/app/api/stripe/webhook/route.ts",f.mocks);
   for(const type of ["checkout.session.completed","checkout.session.expired"]) {
-    const object={id:"cs_membership",mode:"subscription",subscription:sub.id,client_reference_id:uid,metadata:{user_id:uid},status:type.endsWith("expired")?"expired":"complete"};
+    const object={id:"cs_membership",mode:"subscription",subscription:sub.id,customer:sub.customer,livemode:false,client_reference_id:uid,metadata:{user_id:uid},status:type.endsWith("expired")?"expired":"complete"};
     const payload=JSON.stringify(f.event(type,object));const sig=real.webhooks.generateTestHeaderString({payload,secret:process.env.STRIPE_WEBHOOK_SECRET});
     assert.equal((await route.POST(new Request("http://local.invalid",{method:"POST",headers:{"stripe-signature":sig},body:payload}))).status,200);
   }
@@ -281,7 +285,7 @@ test("purchase webhook failures are generic and retryable; disabled processing n
   assert.equal(response.status,503);assert.doesNotMatch(await response.text(),/pi_local|cs_local|user_id|SECRET/);assert.equal(paymentCalls(f).length,0);
 });
 test("status is private, exact-user and exact-case and exposes no payment identifiers",async t=>{
-  env(t);const f=fixture();f.purchases.push({user_id:uid,case_id:cid,livemode:false,amount_paid_cents:1499,tax_amount_cents:0,currency:"usd",paid_at:new Date(Date.now()-1000).toISOString(),refunded_at:null,revoked_at:null,refund_review_required:false,stripe_payment_intent_id:"PRIVATE_PI"});
+  env(t);const f=fixture();f.purchases.push({user_id:uid,case_id:cid,livemode:false,amount_paid_cents:1499,tax_amount_cents:0,pricing_model:"exclusive",currency:"usd",paid_at:new Date(Date.now()-1000).toISOString(),refunded_at:null,revoked_at:null,refund_review_required:false,stripe_payment_intent_id:"PRIVATE_PI"});
   const http=load("src/lib/case-purchase-http.ts",f.mocks);
   const response=await http.purchaseRequest(new Request(`http://127.0.0.1:3000/api/case-purchases/status?caseId=${cid}`),"status");
   assert.equal(response.status,200);assert.equal(response.headers.get("cache-control"),"private, no-store");assert.deepEqual(await response.json(),{state:"owned",reviewRequired:false});
@@ -296,8 +300,8 @@ test("open Automatic Tax Session may wait for an address without claiming paid t
 });
 test("paid Automatic Tax Session requires final complete tax calculation and matching gross",async t=>{
   env(t);process.env.CASE_PURCHASE_AUTOMATIC_TAX_ENABLED="true";const f=fixture();f.a.automatic_tax_enabled=true;f.s.automatic_tax={enabled:true,status:"complete"};
-  await paid(f);f.s.total_details.amount_tax=120;f.s.amount_total=1619;f.pi.amount=1619;f.pi.amount_received=1619;f.charge.amount=1619;
-  await f.service.processEvent(f.event());assert.equal(paymentCalls(f).at(-1).args.p_amount_cents,1619);
+  await paid(f);f.s.total_details.amount_tax=120;f.s.amount_total=1499;f.pi.amount=1499;f.pi.amount_received=1499;f.charge.amount=1499;
+  await f.service.processEvent(f.event());assert.equal(paymentCalls(f).at(-1).args.p_amount_cents,1499);
   f.s.automatic_tax.status="requires_location";await assert.rejects(f.service.processEvent(f.event("checkout.session.async_payment_succeeded")));
 });
 test("Session expiry cannot release a processing PaymentIntent for a second charge",async t=>{
@@ -345,7 +349,7 @@ test("signed refund.failed is retryable while purchase webhook processing is pau
 });
 
 test("failed full refund awaiting audited restoration is suspended rather than falsely reported refunded",async t=>{
- env(t);const f=fixture();f.purchases.push({user_id:uid,case_id:cid,livemode:false,amount_paid_cents:1499,tax_amount_cents:0,currency:"usd",paid_at:new Date(Date.now()-1000).toISOString(),refunded_at:new Date().toISOString(),revoked_at:new Date().toISOString(),refunded_amount_cents:0,refund_review_required:false});
+ env(t);const f=fixture();f.purchases.push({user_id:uid,case_id:cid,livemode:false,amount_paid_cents:1499,tax_amount_cents:0,pricing_model:"exclusive",currency:"usd",paid_at:new Date(Date.now()-1000).toISOString(),refunded_at:new Date().toISOString(),revoked_at:new Date().toISOString(),refunded_amount_cents:0,refund_review_required:false});
  assert.equal((await f.service.status(uid,cid)).state,"suspended");f.purchases[0].refunded_amount_cents=1499;assert.equal((await f.service.status(uid,cid)).state,"refunded");
 });
 
@@ -495,4 +499,59 @@ test("durability: unowned subscription reversal is not archived or processed as 
   env(t);const f=fixture();await paid(f);const event=reversalEvent(f);event.data.object.payment_intent="pi_subscription";
   f.stripe.paymentIntents.retrieve=async()=>({id:"pi_subscription",metadata:{user_id:uid}});
   assert.equal((await deliverSigned(f,event)).status,200);assert(!f.calls.some(c=>c.name==="archive_case_purchase_event"));assert.equal(paymentCalls(f).length,0);
+});
+
+function taxed(f, model, tax) {
+  f.a.pricing_model=model; f.a.automatic_tax_enabled=true;f.price.tax_behavior=model;
+  f.s.automatic_tax={enabled:true,status:"complete"};f.s.total_details.amount_tax=tax;
+  f.s.amount_total=model==="inclusive"?1499:1499+tax;
+  f.pi.amount=f.pi.amount_received=f.charge.amount=f.s.amount_total;
+}
+for (const [model,tax] of [["inclusive",0],["inclusive",120],["inclusive",1499],["exclusive",0],["exclusive",120]]) {
+  test(`pricing ${model}/${tax}: fulfillment and recovery preserve authoritative gross`,async t=>{
+    env(t);process.env.CASE_PURCHASE_AUTOMATIC_TAX_ENABLED="true";const f=fixture();
+    // Claim a bound historical attempt before changing current Price settings.
+    await f.service.checkout(uid,cid);taxed(f,model,tax);f.s.status="complete";f.s.payment_status="paid";
+    await f.service.processEvent(f.event());const payment=paymentCalls(f).at(-1).args;
+    assert.equal(payment.p_amount_cents,model==="inclusive"?1499:1499+tax);
+    const bound=f.calls.filter(x=>x.name==="bind_case_checkout_session").at(-1).args.p_facts;
+    assert.equal(bound.tax_total,tax);assert.equal(bound.amount_total,f.pi.amount_received);
+    f.events.push(f.event());await f.service.recoverForUser(uid,cid);
+    assert.equal(f.createCalls.length,1);assert.equal(paymentCalls(f).at(-1).args.p_amount_cents,f.s.amount_total);
+  });
+}
+for(const [name,mutate] of [
+  ["tax added above inclusive total",f=>{f.s.amount_total=f.pi.amount=f.pi.amount_received=f.charge.amount=1619;}],
+  ["tax exceeds total",f=>{f.s.total_details.amount_tax=1500;}],
+  ["fractional tax",f=>{f.s.total_details.amount_tax=1.5;}],
+  ["unknown pricing classification",f=>{f.a.pricing_model="unknown";}],
+  ["underpaid intent",f=>{f.pi.amount_received=1498;}],
+  ["incomplete tax",f=>{f.s.automatic_tax.status="requires_location";}],
+  ["unpaid complete Session",f=>{f.s.payment_status="unpaid";}],
+]) test(`inclusive payment rejects ${name}`,async t=>{
+  env(t);const f=fixture();await f.service.checkout(uid,cid);taxed(f,"inclusive",120);f.s.status="complete";f.s.payment_status="paid";mutate(f);
+  try {await f.service.processEvent(f.event());}catch{}
+  assert.equal(paymentCalls(f).filter(x=>x.args.p_object_status==="paid").length,0);
+});
+test("included tax does not alter refund amount or duplicate event identity",async t=>{
+  env(t);const f=fixture();await f.service.checkout(uid,cid);taxed(f,"inclusive",120);f.s.status="complete";f.s.payment_status="paid";
+  await f.service.processEvent(f.event());const r={id:"re_inclusive",object:"refund",status:"succeeded",amount:1499,currency:"usd",payment_intent:f.pi.id,charge:f.charge.id,created:Math.floor(Date.now()/1000)};f.refunds.push(r);
+  const event=f.event("refund.created",r,"evt_inclusive_refund");await f.service.processEvent(event);await f.service.processEvent(event);
+  const facts=paymentCalls(f).filter(x=>x.args.p_object_id===r.id);assert.ok(facts.length);assert.ok(facts.every(x=>x.args.p_amount_cents===1499));
+});
+for(const model of ["inclusive","exclusive"])test(`status honors persisted ${model} independently of current tax flag`,async t=>{
+  env(t);const f=fixture();f.purchases.push({user_id:uid,case_id:cid,livemode:false,pricing_model:model,amount_paid_cents:model==="inclusive"?1499:1619,tax_amount_cents:120,currency:"usd",paid_at:new Date(Date.now()-1000).toISOString(),refunded_at:null,revoked_at:null,refund_review_required:false});
+  assert.equal((await f.service.status(uid,cid)).state,"owned");
+  f.purchases[0].amount_paid_cents=1498;await assert.rejects(f.service.status(uid,cid));
+});
+
+test("inclusive paid fulfillment remains available when new checkout is OFF",async t=>{
+  env(t);const f=fixture();await f.service.checkout(uid,cid);taxed(f,"inclusive",120);f.s.status="complete";f.s.payment_status="paid";
+  process.env.CASE_PURCHASE_CHECKOUT_ENABLED="false";await f.service.processEvent(f.event());assert.equal(paymentCalls(f).at(-1).args.p_amount_cents,1499);
+  assert.equal(f.createCalls.length,1);
+});
+test("new checkout persists inclusive model and rejects a historical exclusive Price before creating",async t=>{
+  env(t);const f=fixture();await f.service.checkout(uid,cid);
+  assert.equal(f.calls.find(x=>x.name==="claim_case_purchase_checkout_priced").args.p_pricing_model,"inclusive");
+  const g=fixture();g.price.tax_behavior="exclusive";await assert.rejects(g.service.checkout(uid,cid));assert.equal(g.createCalls.length,0);
 });

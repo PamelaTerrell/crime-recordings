@@ -73,6 +73,7 @@ export async function GET(
       await supabase
         .from("case_images")
         .select("id, object_key")
+        .eq("upload_pending", false)
         .eq("id", id)
         .maybeSingle();
 

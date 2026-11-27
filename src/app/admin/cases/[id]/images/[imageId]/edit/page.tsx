@@ -83,6 +83,7 @@ export default async function EditCaseImagePage({
         `,
       )
       .eq("id", imageId)
+    .eq("upload_pending", false)
       .eq("case_id", id)
       .maybeSingle();
 

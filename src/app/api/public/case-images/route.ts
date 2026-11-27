@@ -1,3 +1,4 @@
+import { publicEvidenceDownload } from "@/lib/evidence-download";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -45,7 +46,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const membership = await loadCaseAccess(await createClient(), supabaseAdmin, caseRecord);
+    const session = await createClient();
+    const membership = await loadCaseAccess(session, supabaseAdmin, caseRecord);
 
     const { data: images, error: imagesError } =
       await supabaseAdmin
@@ -96,8 +98,29 @@ export async function POST(request: Request) {
           !membership.eligible,
       ).length;
 
+    const { data: exhibitRows, error: exhibitError } = await session
+      .from("public_case_photographic_exhibit_catalog")
+      .select("id,case_id,title,description,is_sensitive,access_level")
+      .eq("case_id", caseId).order("sort_order", { ascending: true }).order("created_at", { ascending: true });
+    if (exhibitError) return NextResponse.json({ error: "The visual collection could not be loaded." }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
+    // The existing document endpoint independently reauthorizes every PDF open.
+    // Use its case-level PDF policy, not the stored document access label.
+    const canReadExhibits = caseRecord.recording_access_strategy === "fully_free" || membership.eligible;
+    const publishedExhibits = (exhibitRows ?? []).filter(row => row.case_id === caseId);
+    const photographicExhibits = canReadExhibits ? publishedExhibits.map(row => ({
+      id: row.id, title: row.is_sensitive === false ? row.title : "Sensitive document",
+      description: row.is_sensitive === false ? row.description : null,
+      ...((membership.eligible || (caseRecord.recording_access_strategy === "fully_free" && row.is_sensitive === false && publicEvidenceDownload("document", row.id))) && { canDownload: true }),
+    })) : [];
+
     return NextResponse.json({
-      images: visibleImages,
+      images: visibleImages.map(image =>
+        membership.eligible || (image.is_disturbing === false && publicCaseMedia(caseRecord, "image", image.access_level) && publicEvidenceDownload("image", image.id))
+          ? { ...image, canDownload: true }
+          : image
+      ),
+      photographicExhibits,
+      restrictedExhibitCount: canReadExhibits ? 0 : publishedExhibits.length,
       signedIn: membership.signedIn,
       hasMemberAccess: membership.source === "subscription",
       hasCaseAccess: membership.eligible,

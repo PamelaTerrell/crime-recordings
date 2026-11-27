@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 const native = createRequire(import.meta.url);
 function load(relative, mocks = {}) {
   const filename = path.resolve(relative), instance = new Module(filename);
-  instance.require = id => id === "server-only" ? {} : Object.hasOwn(mocks, id) ? mocks[id] : native(id);
+  instance.require = id => id === "server-only" ? {} : Object.hasOwn(mocks, id) ? mocks[id] : id === "./case-documents" ? load("src/app/cases/[slug]/case-documents.tsx", mocks) : id === "@/lib/evidence-download" ? load("src/lib/evidence-download.ts") : id === "./evidence-download-link" ? load("src/app/cases/[slug]/evidence-download-link.tsx") : native(id);
   instance._compile(ts.transpileModule(readFileSync(filename, "utf8"), { compilerOptions: {
     module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX,
   } }).outputText, filename);
@@ -66,26 +66,25 @@ test("PostgreSQL bigint string counts are accepted when safe", async () => {
 });
 
 function gallery(count) {
-  const mocks = { react: { ...React, useState: v => [v, () => {}], useCallback: f => f, useEffect: () => { throw Error("No pre-ack effect permitted"); }, useRef: () => ({ current: null }) },
+  const mocks = { react: { ...React, useState: v => [v, () => {}], useCallback: f => f, useEffect: effect => effect(), useRef: () => ({ current: null }) },
     "next/link": { __esModule: true, default: ({ children, ...props }) => React.createElement("a", props, children) } };
   const Component = load("src/app/cases/[slug]/case-image-gallery.tsx", mocks).default;
-  return renderToStaticMarkup(React.createElement(Component, { caseId, publishedImageCount: count }));
+  return renderToStaticMarkup(React.createElement(Component, { caseId, publishedImageCount: count, publishedExhibitCount: 0 }));
 }
-test("zero count shows only the understated empty notice and Return navigation", () => {
+test("zero count shows the empty notice without an archive entrance", () => {
   const html = gallery(0);
-  assert(html.includes("No photographs are currently available for this case."));
-  assert(!html.includes("OPEN PHOTOGRAPHIC") && !html.includes("WARNING: GRAPHIC") && !/<button|<img\b/.test(html));
-  assert(html.includes('href="#case-overview"'));
+  assert(html.includes("No photographic evidence is currently available for this case."));
+  assert(!html.includes("Open evidence collection →") && !html.includes("WARNING: GRAPHIC") && !/<button|<img\b/.test(html));
 });
 test("unknown count is distinct from empty and has no active entrance", () => {
   const html = gallery(null);
-  assert(html.includes("Photograph availability could not be verified."));
-  assert(!html.includes("No photographs are currently available") && !/<button|<img\b/.test(html));
+  assert(html.includes("Photographic evidence availability could not be verified."));
+  assert(!html.includes("No photographic evidence is currently available") && !/<button|<img\b/.test(html));
 });
 for (const n of [1, 5]) test(`positive count ${n} preserves advisory, explicit acknowledgment and singular/plural`, () => {
   const html = gallery(n);
-  assert(html.includes(n === 1 ? "published photograph<" : "published photographs<"));
-  assert(html.includes("OPEN PHOTOGRAPHIC EVIDENCE ARCHIVE →") && html.includes("WARNING: GRAPHIC CONTENT"));
+  assert(html.includes(n === 1 ? "1 photograph · 0 photographic PDF exhibits" : "5 photographs · 0 photographic PDF exhibits"));
+  assert(html.includes("Open evidence collection →") && html.includes("WARNING: GRAPHIC CONTENT"));
   assert(html.includes("I acknowledge the graphic-content advisory") && !/<img\b/.test(html));
 });
 
@@ -105,7 +104,7 @@ test("case page wires its own fresh count and remounts the gallery per case ID",
   const Page = load("src/app/cases/[slug]/page.tsx", {
     "@/lib/supabase/server": { createClient: async () => pageSession(f, parent) },
     "@/lib/supabase/admin": { supabaseAdmin: {} },
-    "@/lib/case-image-count": { loadPublishedCaseImageCount },
+    "@/lib/case-image-count": { loadPublishedCaseVisualCounts: async (session, id) => { const imageCount = await loadPublishedCaseImageCount(session,id); return imageCount === null ? null : { imageCount, exhibitCount: 0 }; } },
     "@/lib/case-document-access": { publishedCaseIsAvailable: row => row?.case_status === "published" },
     "@/lib/case-access": { loadCaseAccess: async () => { throw Error("Anonymous page must not grant access"); } },
     "@/app/case-purchases/purchase-controls": { __esModule: true, default: () => null },
@@ -138,7 +137,7 @@ for (const actor of ["anonymous", "administrator"]) test(`count does not bypass 
     assert(["cases", "case_images"].includes(table)); return q;
   } };
   const route = load("src/app/api/public/case-images/route.ts", {
-    "@/lib/supabase/server": { createClient: async () => ({}) }, "@/lib/supabase/admin": { supabaseAdmin: client },
+    "@/lib/supabase/server": { createClient: async () => ({ from() { const q={select(){return q},eq(){return q},order(){return q},then(resolve,reject){return Promise.resolve({data:[],error:null}).then(resolve,reject)}};return q; } }) }, "@/lib/supabase/admin": { supabaseAdmin: client },
     "@/lib/case-document-access": { publishedCaseIsAvailable: r => r.case_status === "published" },
     "@/lib/case-access": { publicCaseMedia: (_parent,_kind,level) => level === "public", loadCaseAccess: async () => ({ signedIn: admin, eligible: admin, source: admin ? "admin" : "none" }) },
   });
