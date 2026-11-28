@@ -8,6 +8,14 @@ import SiteFooter from "./_components/site-footer";
 
 const siteUrl = "https://www.crimerecordings.com";
 
+const homepagePreview = {
+  recordingId: "f69c264d-2685-40c8-be15-ebc430232175",
+  caseId: "8b0aebd0-f1e5-4986-807b-5a2397fce57b",
+  // The first frame inside the 00:49 boundary is stamped 49.059s.
+  start: 49.06,
+  end: 61,
+};
+
 export const metadata: Metadata = {
   title: "Crime Recordings | True Crime Public Records Archive",
 
@@ -87,18 +95,14 @@ async function getHomepageFeaturedVideo() {
         `
           id,
           case_id,
-          title,
-          mime_type,
-          access_level,
-          is_published,
-          is_featured
+          title
         `,
       )
+      .eq("id", homepagePreview.recordingId)
+      .eq("case_id", homepagePreview.caseId)
       .eq("is_published", true)
-      .eq("is_featured", true)
       .eq("access_level", "public")
       .like("mime_type", "video/%")
-      .limit(1)
       .maybeSingle();
 
   if (recordingError || !recording) {
@@ -212,6 +216,8 @@ export default async function Home() {
         >
           <HomepageFeaturedVideo
             recordingId={featuredRecording.id}
+            start={homepagePreview.start}
+            end={homepagePreview.end}
             title={featuredRecording.title}
             caseHref={`/cases/${featuredCase.slug}`}
           />

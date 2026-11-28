@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 
 type HomepageFeaturedVideoProps = {
   recordingId: string;
+  start: number;
+  end: number;
   title: string;
   caseHref: string;
 };
@@ -32,6 +34,8 @@ async function readJsonResponse(response: Response) {
 
 export default function HomepageFeaturedVideo({
   recordingId,
+  start,
+  end,
   title,
   caseHref,
 }: HomepageFeaturedVideoProps) {
@@ -88,23 +92,97 @@ export default function HomepageFeaturedVideo({
     };
   }, [recordingId]);
 
-  function startPreview() {
-    const video = videoRef.current;
+  useEffect(() => {
+    const element = videoRef.current;
+    if (!element || !playbackUrl) return;
+    const video = element;
 
-    if (!video) {
-      return;
+    // Keep the last frame of the preview while seeking back across the boundary.
+    const loopAt = end - 0.005;
+    let timer: number | undefined;
+    let firstPlay = true;
+
+    function play() {
+      // The native controls remain available if the browser blocks autoplay.
+      void video.play().catch(() => {});
     }
 
-    if (video.duration > 30) {
-      video.currentTime = 30;
+    function cancelLoop() {
+      window.clearTimeout(timer);
     }
 
-    video.muted = true;
+    function scheduleLoop() {
+      cancelLoop();
+      if (video.paused || video.seeking || video.playbackRate <= 0) return;
 
-    void video.play().catch(() => {
-      // Some browsers may delay autoplay until interaction.
-    });
-  }
+      const remaining = loopAt - video.currentTime;
+      if (remaining <= 0) {
+        video.currentTime = start;
+        return;
+      }
+
+      timer = window.setTimeout(scheduleLoop, Math.max(4, remaining * 1000 / video.playbackRate));
+    }
+
+    function showPreview() {
+      if (video.seeking || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+          video.currentTime < start || video.currentTime >= end) return;
+
+      video.style.visibility = "visible";
+      if (firstPlay) {
+        firstPlay = false;
+        play();
+      }
+      scheduleLoop();
+    }
+
+    function seekToStart() {
+      if (video.currentTime < start) video.currentTime = start;
+    }
+
+    function keepSeekInPreview() {
+      cancelLoop();
+      if (video.currentTime >= start && video.currentTime < end) return;
+
+      video.style.visibility = "hidden";
+      video.currentTime = video.currentTime < start ? start : loopAt;
+    }
+
+    function handlePause() {
+      cancelLoop();
+      // A browser may reach the native fragment boundary if the timer is delayed.
+      if (!video.seeking && video.currentTime >= end) {
+        video.currentTime = start;
+        play();
+      }
+    }
+
+    const events = {
+      loadedmetadata: seekToStart,
+      loadeddata: showPreview,
+      canplay: showPreview,
+      seeked: showPreview,
+      seeking: keepSeekInPreview,
+      playing: scheduleLoop,
+      ratechange: scheduleLoop,
+      waiting: cancelLoop,
+      pause: handlePause,
+    };
+
+    for (const [name, listener] of Object.entries(events)) {
+      video.addEventListener(name, listener);
+    }
+    video.src = `${playbackUrl}#t=${start},${end}`;
+
+    return () => {
+      cancelLoop();
+      for (const [name, listener] of Object.entries(events)) {
+        video.removeEventListener(name, listener);
+      }
+      video.removeAttribute("src");
+      video.load();
+    };
+  }, [playbackUrl, start, end]);
 
   if (error) {
     return (
@@ -130,15 +208,12 @@ export default function HomepageFeaturedVideo({
     <div className="relative overflow-hidden border-y border-white/10 bg-black">
       <video
         ref={videoRef}
-        autoPlay
         muted
         playsInline
         controls
         preload="auto"
-        src={playbackUrl}
         aria-label={title}
-        onLoadedMetadata={startPreview}
-        onEnded={startPreview}
+        style={{ visibility: "hidden" }}
         className="public-video public-video-featured"
       >
         Your browser does not support video playback.
