@@ -11,8 +11,8 @@ const siteUrl = "https://www.crimerecordings.com";
 const homepagePreview = {
   recordingId: "f69c264d-2685-40c8-be15-ebc430232175",
   caseId: "8b0aebd0-f1e5-4986-807b-5a2397fce57b",
-  // The first frame inside the 00:49 boundary is stamped 49.059s.
-  start: 49.06,
+  // The first frame inside the 00:51 boundary is stamped 51.058s.
+  start: 51.059,
   end: 61,
 };
 
