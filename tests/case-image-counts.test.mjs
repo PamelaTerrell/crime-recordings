@@ -1,3 +1,4 @@
+import { continuation } from "./phase-b1-fixture.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire, Module } from "node:module";
@@ -105,6 +106,7 @@ test("case page wires its own fresh count and remounts the gallery per case ID",
     "@/lib/supabase/server": { createClient: async () => pageSession(f, parent) },
     "@/lib/supabase/admin": { supabaseAdmin: {} },
     "@/lib/case-image-count": { loadPublishedCaseVisualCounts: async (session, id) => { const imageCount = await loadPublishedCaseImageCount(session,id); return imageCount === null ? null : { imageCount, exhibitCount: 0 }; } },
+    "@/lib/continuation": continuation,
     "@/lib/case-document-access": { publishedCaseIsAvailable: row => row?.case_status === "published" },
     "@/lib/case-access": { loadCaseAccess: async () => { throw Error("Anonymous page must not grant access"); } },
     "@/app/case-purchases/purchase-controls": { __esModule: true, default: () => null },
@@ -138,6 +140,7 @@ for (const actor of ["anonymous", "administrator"]) test(`count does not bypass 
   } };
   const route = load("src/app/api/public/case-images/route.ts", {
     "@/lib/supabase/server": { createClient: async () => ({ from() { const q={select(){return q},eq(){return q},order(){return q},then(resolve,reject){return Promise.resolve({data:[],error:null}).then(resolve,reject)}};return q; } }) }, "@/lib/supabase/admin": { supabaseAdmin: client },
+    "@/lib/continuation": continuation,
     "@/lib/case-document-access": { publishedCaseIsAvailable: r => r.case_status === "published" },
     "@/lib/case-access": { publicCaseMedia: (_parent,_kind,level) => level === "public", loadCaseAccess: async () => ({ signedIn: admin, eligible: admin, source: admin ? "admin" : "none" }) },
   });

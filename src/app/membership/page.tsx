@@ -1,6 +1,9 @@
 import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { caseHref, parseContinuation, publishedCaseIntent, signInHref, type CaseIntent } from "@/lib/continuation";
+import { canResumeCheckout, checkoutIntentCookie, getCheckoutIntent, loadOwnedCheckoutAttempt, retrieveOwnedCheckoutSession } from "@/lib/checkout-continuation";
 import { createClient } from "@/lib/supabase/server";
 import { loadDocumentMembership } from "@/lib/case-document-access";
 import { signOut } from "@/app/login/actions";
@@ -28,9 +31,10 @@ const primaryAction =
 export default async function MembershipPage({
   searchParams,
 }: {
-  searchParams: Promise<{ checkout?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { checkout } = await searchParams;
+  const query = await searchParams;
+  const canceled = query.checkout === "canceled";
   const supabase = await createClient();
   const {
     data: { user },
@@ -47,6 +51,29 @@ export default async function MembershipPage({
       verificationFailed = true;
     }
   }
+
+  let caseIntent: CaseIntent | undefined;
+  if (canceled && user && !verificationFailed) {
+    const hint = getCheckoutIntent((await cookies()).get(checkoutIntentCookie)?.value);
+    if (hint?.caseIntent) {
+      try {
+        const { supabaseAdmin } = await import("@/lib/supabase/admin");
+        const { stripe } = await import("@/lib/stripe");
+        const attempt = await loadOwnedCheckoutAttempt(supabaseAdmin, user.id, { attemptId: hint.attemptId });
+        const session = attempt && await retrieveOwnedCheckoutSession(stripe, attempt);
+        if (session && canResumeCheckout(session)) {
+          caseIntent = await publishedCaseIntent(supabase, hint.caseIntent);
+        }
+      } catch {
+        // Cancellation remains a navigation notice when verification is unavailable.
+      }
+    }
+  } else if (!canceled && !("next" in query)) {
+    const continuation = parseContinuation({ ...query, next: "/membership" }, ["checkout"]);
+    caseIntent = await publishedCaseIntent(supabase, continuation.caseIntent).catch(() => undefined);
+  }
+  const signInUrl = signInHref({ next: "/membership", caseIntent });
+  const returnTo = caseIntent && caseHref(caseIntent);
 
   return (
     <main className="min-h-screen bg-[#080b0f] text-[#f4f1e9]">
@@ -67,13 +94,13 @@ export default async function MembershipPage({
               </form>
             </>
           ) : (
-            <Link href="/login?next=/membership">Sign in</Link>
+            <Link href={signInUrl}>Sign in</Link>
           )}
         </nav>
       </header>
 
       <div className="mx-auto max-w-[1192px] px-5 md:px-10 lg:px-16">
-        {checkout === "canceled" && (
+        {canceled && (
           <p role="status" className="mt-5 border-l-2 border-[#c8a66a] bg-[#10151b] px-4 py-3 text-sm leading-6 text-[#e1c58f]">
             You returned from checkout. You can try again or review your membership in{" "}
             <Link href="/account" className="underline! underline-offset-4">My Account</Link>.
@@ -104,7 +131,9 @@ export default async function MembershipPage({
             ) : activeMembership ? (
               <>
                 <p className="mb-3 text-sm font-bold text-[#9ed6b0]">Your membership is active</p>
-                <Link href="/cases" className={primaryAction}>Explore the Case Archive</Link>
+                <Link href={returnTo ?? "/cases"} className={primaryAction}>
+                  {returnTo ? "Return to Case" : "Explore the Case Archive"}
+                </Link>
                 <Link href="/account" className="mt-1 inline-flex min-h-11 items-center text-sm text-[#e1c58f]! underline! underline-offset-4">
                   Manage membership
                 </Link>
@@ -116,10 +145,10 @@ export default async function MembershipPage({
                   <span className="text-sm text-[#c0c4cb]">per month</span>
                 </p>
                 {user ? (
-                  <CheckoutButton />
+                  <CheckoutButton caseIntent={caseIntent} signInUrl={signInUrl} />
                 ) : (
                   <>
-                    <Link href="/login?next=/membership" className={primaryAction}>
+                    <Link href={signInUrl} className={primaryAction}>
                       Sign In or Create a Free Account
                     </Link>
                     <p className="mt-2 text-sm leading-5 text-[#c0c4cb]">
@@ -131,6 +160,11 @@ export default async function MembershipPage({
                   Membership renews monthly until canceled. Stripe securely processes your payment.
                 </p>
               </>
+            )}
+            {returnTo && !activeMembership && (
+              <Link href={returnTo} className="mt-2 inline-flex min-h-11 items-center text-sm text-[#e1c58f]! underline! underline-offset-4">
+                Return to Case
+              </Link>
             )}
             <p className="mt-3 text-sm leading-5 text-[#c0c4cb]">
               Cancel in My Account. Access ordinarily continues through the end of the paid billing period.

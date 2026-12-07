@@ -1,8 +1,10 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies } from "next/headers";
+import { clearCheckoutIntent, clearCheckoutReceipt } from "@/lib/checkout-continuation";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { continuationFieldsFor, parseContinuation, resolveContinuation, siteOrigin } from "@/lib/continuation";
 
 export type LoginState = {
   error?: string;
@@ -31,34 +33,26 @@ export async function requestMagicLink(
     };
   }
 
-  const nextValue = formData.get("next");
-  const requestedNext =
-    typeof nextValue === "string" ? nextValue : "";
-
-  // Only allow the membership continuation destination.
-  const next =
-    requestedNext === "/membership"
-      ? "/membership"
-      : "/cases";
-
-  const requestHeaders = await headers();
-  const origin =
-    requestHeaders.get("origin") ??
-    process.env.NEXT_PUBLIC_SITE_URL ??
-    "http://localhost:3000";
-
+  const query = new URLSearchParams();
+  for (const [key, value] of formData) {
+    if (key === "email" || key.startsWith("$ACTION_")) continue;
+    query.append(key, typeof value === "string" ? value : "");
+  }
   const supabase = await createClient();
+  const continuation = await resolveContinuation(supabase, parseContinuation(query));
+  const confirmationUrl = new URL("/auth/confirm", siteOrigin());
+  confirmationUrl.search = continuationFieldsFor(continuation).toString();
 
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: {
-      emailRedirectTo: `${origin}/auth/confirm?next=${encodeURIComponent(next)}`,
+      emailRedirectTo: confirmationUrl.href,
       shouldCreateUser: true,
     },
   });
 
   if (error) {
-    console.error("Magic-link request failed:", error.message);
+    console.error("Magic-link request failed.");
 
     return {
       error:
@@ -76,6 +70,9 @@ export async function signOut() {
   const supabase = await createClient();
 
   await supabase.auth.signOut();
+  const store = await cookies();
+  clearCheckoutIntent(store);
+  clearCheckoutReceipt(store);
 
   redirect("/");
 }

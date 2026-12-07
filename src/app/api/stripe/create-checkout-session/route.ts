@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { parseCaseIntent, publishedCaseIntent } from "@/lib/continuation";
+import { clearCheckoutReceipt, setCheckoutIntent } from "@/lib/checkout-continuation";
 
 const MEMBER_ACCESS_STATUSES = new Set(["trialing", "active"]);
 const NON_TERMINAL_STRIPE_STATUSES = new Set([
@@ -199,7 +201,7 @@ async function transitionOpenAttempt(
   return data !== null;
 }
 
-export async function POST() {
+export async function POST(request: Request) {
   try {
     const supabase = await createClient();
     const {
@@ -215,6 +217,20 @@ export async function POST() {
         },
         { status: 401 },
       );
+    }
+
+    // Navigation is optional and does not enter Stripe's idempotent request.
+    const body = await request.json().catch(() => null);
+    const intent = await publishedCaseIntent(supabase, parseCaseIntent(body?.case, body?.section)).catch(() => undefined);
+
+    function checkoutResponse(url: string, expiresAt: number, attemptId: string) {
+      const response = NextResponse.json(
+        { checkoutUrl: url },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+      setCheckoutIntent(response.cookies, attemptId, intent, expiresAt);
+      clearCheckoutReceipt(response.cookies);
+      return response;
     }
 
     const stripePriceId = process.env.STRIPE_PRICE_ID;
@@ -304,9 +320,7 @@ export async function POST() {
           );
 
         if (existingSession.status === "open" && existingSession.url) {
-          return NextResponse.json({
-            checkoutUrl: existingSession.url,
-          });
+          return checkoutResponse(existingSession.url, existingSession.expires_at, attempt.id);
         }
 
         if (existingSession.status === "expired") {
@@ -410,17 +424,14 @@ export async function POST() {
         }
       }
 
-      return NextResponse.json({ checkoutUrl: checkoutSession.url });
+      return checkoutResponse(checkoutSession.url, checkoutSession.expires_at, attempt.id);
     }
 
     throw new Error(
       "Checkout attempt could not reach a stable state.",
     );
-  } catch (error) {
-    console.error(
-      "Unable to create Stripe Checkout Session:",
-      error,
-    );
+  } catch {
+    console.error("Unable to create Stripe Checkout Session.");
 
     return NextResponse.json(
       { error: "Checkout could not be started. Please try again." },

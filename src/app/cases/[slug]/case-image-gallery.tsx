@@ -47,6 +47,7 @@ type ImageUrlResponse = {
 };
 
 type CaseImageGalleryProps = {
+  links: { signIn: string; membership: string };
   caseId: string;
   publishedImageCount: number | null;
   publishedExhibitCount: number | null;
@@ -248,6 +249,7 @@ function ImageDetails({
 }
 
 type SecureGalleryImageProps = {
+  links: CaseImageGalleryProps["links"];
   image: CaseImage;
   index: number;
   variant: GalleryImageVariant;
@@ -259,6 +261,7 @@ type SecureGalleryImageProps = {
 };
 
 function SecureGalleryImage({
+  links,
   image,
   index,
   variant,
@@ -455,7 +458,7 @@ function SecureGalleryImage({
             <div className="mt-5 flex flex-wrap justify-center gap-3">
               {imageError.requiresSignIn ? (
                 <Link
-                  href="/login"
+                  href={links.signIn}
                   className="inline-flex min-h-11 items-center justify-center border border-white/15 px-4 text-[10px] font-extrabold uppercase tracking-[0.1em] text-[#d8d9dc] transition hover:border-white/30"
                 >
                   Sign in
@@ -464,7 +467,7 @@ function SecureGalleryImage({
 
               {imageError.requiresMembership ? (
                 <Link
-                  href="/membership"
+                  href={links.membership}
                   className="inline-flex min-h-11 items-center justify-center border border-[#c8a66a] bg-[#c8a66a] px-4 text-[10px] font-extrabold uppercase tracking-[0.1em] text-[#111318] transition hover:bg-[#e1c58f]"
                 >
                   Membership
@@ -892,6 +895,7 @@ function ImageLightbox({
 }
 
 export default function CaseImageGallery({
+  links,
   caseId,
   publishedImageCount,
   publishedExhibitCount,
@@ -1182,6 +1186,7 @@ export default function CaseImageGallery({
               >
                 <article>
                   <SecureGalleryImage
+                    links={links}
                     image={
                       featuredImage
                     }
@@ -1216,6 +1221,7 @@ export default function CaseImageGallery({
                           className="min-w-0"
                         >
                           <SecureGalleryImage
+                            links={links}
                             image={
                               image
                             }
@@ -1320,6 +1326,7 @@ export default function CaseImageGallery({
                               </div>
 
                               <SecureGalleryImage
+                                links={links}
                                 image={
                                   image
                                 }
@@ -1373,7 +1380,7 @@ export default function CaseImageGallery({
           {restrictedExhibitCount > 0 ? (
             <div className="mt-7 border border-[#c8a66a]/30 bg-[#11161c] p-5 text-[#d8d9dc]">
               <p>{restrictedExhibitCount} {restrictedExhibitCount === 1 ? "PDF Photographic Exhibit requires" : "PDF Photographic Exhibits require"} authorized case access.</p>
-              <Link href={signedIn ? "/membership" : "/login"} className="mt-3 inline-flex min-h-12 items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f]" style={{ color: "#e1c58f" }}>{signedIn ? "View membership" : "Sign in"} →</Link>
+              <Link href={signedIn ? links.membership : links.signIn} className="mt-3 inline-flex min-h-12 items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f]" style={{ color: "#e1c58f" }}>{signedIn ? "View membership" : "Sign in"} →</Link>
             </div>
           ) : null}
 
@@ -1414,7 +1421,7 @@ export default function CaseImageGallery({
                 <div className="mt-6 flex flex-wrap gap-3">
                   {!signedIn ? (
                     <Link
-                      href="/login"
+                      href={links.signIn}
                       className="inline-flex min-h-12 items-center justify-center border border-white/15 px-5 text-xs font-extrabold uppercase tracking-[0.1em] text-[#d8d9dc] transition hover:border-white/30 hover:text-white"
                     >
                       Sign in
@@ -1422,7 +1429,7 @@ export default function CaseImageGallery({
                   ) : null}
 
                   <Link
-                    href="/membership"
+                    href={links.membership}
                     className="inline-flex min-h-12 items-center justify-center border border-[#c8a66a] bg-[#c8a66a] px-5 text-xs font-extrabold uppercase tracking-[0.1em] text-[#111318] transition hover:bg-[#e1c58f]"
                   >
                     View membership

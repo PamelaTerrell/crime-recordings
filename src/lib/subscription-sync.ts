@@ -92,12 +92,24 @@ export async function syncSubscription(
     };
 
     if (!current) {
-      // Only the user conflict is expected in an insert race. Other unique
-      // violations mean the Stripe ID is already associated with another user.
       const { data, error } = await db.from("subscriptions")
         .upsert({ user_id: userId, ...fields }, { onConflict: "user_id", ignoreDuplicates: true })
         .select("id").maybeSingle();
-      if (error) throw new Error("Unable to insert subscription.", { cause: error });
+      if (error) {
+        // A concurrent first insert can hit either Stripe ID index before the user arbiter.
+        if (
+          error.code === "23505" &&
+          /^duplicate key value violates unique constraint "subscriptions_stripe_(customer|subscription)_id_key"$/.test(error.message)
+        ) {
+          const winner = await db.from("subscriptions").select("id")
+            .eq("user_id", userId)
+            .eq("stripe_customer_id", customerId)
+            .eq("stripe_subscription_id", subscription.id)
+            .maybeSingle();
+          if (!winner.error && winner.data) continue;
+        }
+        throw new Error("Unable to insert subscription.", { cause: error });
+      }
       if (data) return;
       continue;
     }

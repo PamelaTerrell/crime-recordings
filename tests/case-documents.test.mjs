@@ -1,3 +1,4 @@
+import { continuation } from "./phase-b1-fixture.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire, Module } from "node:module";
@@ -87,6 +88,7 @@ function fixture(options = {}) {
     "@/lib/case-purchase": { purchaseCheckoutEnabled: () => false },
     "@/app/case-purchases/purchase-controls": { __esModule: true, default: () => null },
     "server-only": {},
+    "@/lib/continuation": continuation,
     "@/lib/case-document-access": access,
     "@/lib/case-access": caseAccess,
     "@/lib/evidence-download": load("src/lib/evidence-download.ts"),

@@ -11,6 +11,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import PurchaseControls from "@/app/case-purchases/purchase-controls";
 import { purchaseCheckoutEnabled } from "@/lib/case-purchase";
 import PublicMediaPlayer from "./public-media-player";
+import { caseContinuationLinks, parseCaseIntent, signInHref } from "@/lib/continuation";
 import CaseImageGallery from "./case-image-gallery";
 import CaseDocuments from "./case-documents";
 import { loadPublishedCaseVisualCounts } from "@/lib/case-image-count";
@@ -295,6 +296,12 @@ export default async function PublicCasePage({
     publishedExhibitCount,
   } = result;
 
+  const caseIntent = parseCaseIntent(caseItem.slug);
+  const signIn = caseIntent ? signInHref({ next: "case", caseIntent }) : "/login";
+  const recordingLinks = caseContinuationLinks(caseItem.slug, "recordings");
+  const photographLinks = caseContinuationLinks(caseItem.slug, "photographs");
+  const documentLinks = caseContinuationLinks(caseItem.slug, "documents");
+
   const publicRecordings = recordings.filter(
     (recording) =>
       recording.access_level === "public",
@@ -346,7 +353,7 @@ export default async function PublicCasePage({
             </>
           ) : (
             <Link
-              href="/login"
+              href={signIn}
               className="transition hover:text-[#e1c58f]"
             >
               Sign in
@@ -396,7 +403,7 @@ export default async function PublicCasePage({
       </section>
 
       {purchaseCheckoutEnabled() ? <div className="mx-auto max-w-[1500px] px-5"><PurchaseControls caseId={caseItem.id} signedIn={isAuthenticated} showcase={caseItem.recording_access_strategy === "fully_free"} /></div> : null}
-      <section className="bg-[#0b0f14] px-5 py-10 md:px-10 md:py-12 lg:px-16 lg:py-14">
+      <section id="case-recordings" className="scroll-mt-4 bg-[#0b0f14] px-5 py-10 md:px-10 md:py-12 lg:px-16 lg:py-14">
         <div className="mx-auto max-w-[1500px]">
           <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#e1c58f]">
             Recorded evidence
@@ -420,14 +427,14 @@ export default async function PublicCasePage({
 
               <div className="mt-4 flex flex-wrap gap-4 text-xs font-extrabold uppercase tracking-[0.1em]">
                 <Link
-                  href="/membership"
+                  href={recordingLinks.membership}
                   className="text-[#e1c58f] transition hover:text-[#f4f1e9]"
                 >
                   View membership →
                 </Link>
 
                 <Link
-                  href={isAuthenticated ? "/account" : "/login"}
+                  href={isAuthenticated ? "/account" : recordingLinks.signIn}
                   className="text-[#a8adb5] transition hover:text-[#f4f1e9]"
                 >
                   {isAuthenticated ? "My Account →" : "Member sign in →"}
@@ -521,6 +528,7 @@ export default async function PublicCasePage({
 
                           <div className="mt-6">
                             <PublicMediaPlayer
+                              links={recordingLinks}
                               recordingId={
                                 recording.id
                               }
@@ -556,6 +564,7 @@ export default async function PublicCasePage({
       </section>
 
       <CaseDocuments
+        links={documentLinks}
         documents={documents}
         hasCaseAccess={hasCaseAccess}
         isAuthenticated={isAuthenticated}
@@ -563,12 +572,15 @@ export default async function PublicCasePage({
         formatDate={formatDate}
       />
 
-      <CaseImageGallery
-        key={caseItem.id}
-        caseId={caseItem.id}
-        publishedImageCount={publishedImageCount}
-        publishedExhibitCount={publishedExhibitCount}
-      />
+      <div id="case-photographs" className="scroll-mt-4">
+        <CaseImageGallery
+          links={photographLinks}
+          key={caseItem.id}
+          caseId={caseItem.id}
+          publishedImageCount={publishedImageCount}
+          publishedExhibitCount={publishedExhibitCount}
+        />
+      </div>
 
       <section
         id="case-overview"

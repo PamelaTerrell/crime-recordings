@@ -70,6 +70,8 @@ function fixture(t) {
   };
   let revision = 0;
   let failAttempt = false;
+  let beforeInsert;
+  let afterInsert;
   const db = {
     from(table) {
       const rows = tables[table];
@@ -91,6 +93,8 @@ function fixture(t) {
         async maybeSingle() {
           let row = rows.find(item => filters.every(filter => filter(item)));
           if (insert) {
+            const failure = await beforeInsert?.(rows, insert);
+            if (failure) return { data: null, error: failure };
             if (rows.some(item => item.user_id === insert.user_id)) return { data: null, error: null };
             row = { id: "row-" + revision, ...insert, updated_at: ++revision };
           }
@@ -106,7 +110,10 @@ function fixture(t) {
               return { data: null, error: { code: "23505" } };
             }
             Object.assign(row, fields, { updated_at: ++revision });
-            if (insert) rows.push(row);
+            if (insert) {
+              rows.push(row);
+              afterInsert?.();
+            }
           }
           return { data: structuredClone(row ?? null), error: null };
         },
@@ -148,6 +155,7 @@ function fixture(t) {
   return {
     old, replacement, checkout, tables, stripe, signed, remote, db,
     setActor: value => { actor = value; },
+    interceptInsert: (before, after) => { beforeInsert = before; afterInsert = after; },
     failCheckoutWrite: () => { failAttempt = true; },
     row: () => tables.subscriptions[0],
     play: () => playback.POST(new Request("http://localhost", { method: "POST", body: JSON.stringify({ recordingId }) })),
@@ -351,3 +359,75 @@ test("a replacement Stripe customer requires the previous customer to be deleted
   assert.equal((await f.event("customer.subscription.created", f.replacement)).status, 200);
   assert.equal(f.row().stripe_customer_id, f.replacement.customer);
 });
+
+function duplicateKey(constraint) {
+  return { code: "23505", message: `duplicate key value violates unique constraint "${constraint}"` };
+}
+
+for (const first of ["checkout.session.completed", "customer.subscription.created"]) {
+  test(`first-insert Stripe-key race recovers with ${first} arriving first`, async t => {
+    const f = fixture(t);
+    const second = first === "checkout.session.completed" ? "customer.subscription.created" : "checkout.session.completed";
+    const constraint = first === "checkout.session.completed"
+      ? "subscriptions_stripe_customer_id_key" : "subscriptions_stripe_subscription_id_key";
+    let arrived = 0;
+    let allowWinner;
+    let winnerCommitted;
+    let firstEntered;
+    let collision = false;
+    const bothArrived = new Promise(resolve => { allowWinner = resolve; });
+    const committed = new Promise(resolve => { winnerCommitted = resolve; });
+    const firstEntry = new Promise(resolve => { firstEntered = resolve; });
+    f.interceptInsert(async () => {
+      if (++arrived === 1) {
+        firstEntered();
+        await bothArrived;
+        return;
+      }
+      allowWinner();
+      await committed;
+      collision = true;
+      return duplicateKey(constraint);
+    }, winnerCommitted);
+
+    function deliver(type) {
+      return f.event(type, type === "checkout.session.completed" ? f.checkout : f.replacement, `evt_${type}`);
+    }
+    const firstDelivery = deliver(first);
+    await firstEntry;
+    const results = await Promise.all([firstDelivery, deliver(second)]);
+    assert.equal(arrived, 2);
+    assert.equal(collision, true);
+    assert.deepEqual(results.map(response => response.status), [200, 200]);
+    assert.equal((await deliver(second)).status, 200);
+    assert.equal(f.tables.subscriptions.length, 1);
+    assert.equal(f.row().user_id, user);
+    assert.equal(f.row().stripe_subscription_id, f.replacement.id);
+    assert.equal(f.row().stripe_customer_id, f.replacement.customer);
+    assert.equal(f.row().status, "active");
+    assert.equal(f.tables.checkout_attempts[0].status, "completed");
+
+    f.replacement.items.data[0].current_period_end += 3600;
+    assert.equal((await f.event("customer.subscription.updated", f.replacement)).status, 200);
+    assert.equal(f.row().current_period_end, new Date((now + 7200) * 1000).toISOString());
+  });
+}
+
+for (const [label, binding, constraint] of [
+  ["another user's customer", { user_id: other }, "subscriptions_stripe_customer_id_key"],
+  ["a different subscription owned by the same user", { stripe_subscription_id: "sub_different" }, "subscriptions_stripe_customer_id_key"],
+  ["an unexpected constraint", {}, "subscriptions_pkey"],
+]) {
+  test(`first-insert conflict fails closed for ${label}`, async t => {
+    const f = fixture(t);
+    f.interceptInsert((rows, attempt) => {
+      rows.push({ ...attempt, id: "winner", updated_at: 1, ...binding });
+      return duplicateKey(constraint);
+    });
+
+    assert.equal((await f.event("checkout.session.completed", f.checkout)).status, 500);
+    assert.equal(f.tables.subscriptions.length, 1);
+    assert.equal(f.row().updated_at, 1);
+    assert.equal(f.tables.checkout_attempts[0].status, "open");
+  });
+}

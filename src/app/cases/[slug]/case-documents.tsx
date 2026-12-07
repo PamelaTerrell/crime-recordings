@@ -15,6 +15,7 @@ type CaseDocument = {
 };
 
 type CaseDocumentsProps = {
+  links: { signIn: string; membership: string };
   documents: CaseDocument[];
   hasCaseAccess: boolean;
   isAuthenticated: boolean;
@@ -50,6 +51,7 @@ function formatFileSize(bytes: number | null) {
 const actionClass = "inline-flex min-h-12 w-full items-center justify-center border border-[#c8a66a] px-4 py-2 text-sm font-semibold text-[#e1c58f]! transition hover:bg-[#c8a66a] hover:text-[#111318]! focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f] sm:w-auto";
 
 export default function CaseDocuments({
+  links,
   documents,
   hasCaseAccess,
   isAuthenticated,
@@ -63,7 +65,7 @@ export default function CaseDocuments({
   ) : null;
 
   return (
-    <section aria-labelledby="case-documents-heading" className="border-t border-white/10 bg-[#0b0f14] px-5 py-10 md:px-10 md:py-12 lg:px-16">
+    <section id="case-documents" aria-labelledby="case-documents-heading" className="scroll-mt-4 border-t border-white/10 bg-[#0b0f14] px-5 py-10 md:px-10 md:py-12 lg:px-16">
       <div className="mx-auto max-w-[1500px]">
         <div className="max-w-5xl border border-[#c8a66a]/40 bg-[#11161c] p-5 sm:p-7">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#e1c58f]">Archival records</p>
@@ -122,11 +124,11 @@ export default function CaseDocuments({
                         <span className="text-sm text-[#a8adb5]">Access verification unavailable</span>
                       ) : (
                         <div className="flex flex-wrap gap-2 sm:flex-col sm:items-start">
-                          <Link href="/membership" className={actionClass}>
+                          <Link href={links.membership} className={actionClass}>
                             View membership
                           </Link>
                           {!isAuthenticated && (
-                            <Link href="/login" className={actionClass}>
+                            <Link href={links.signIn} className={actionClass}>
                               Sign in
                             </Link>
                           )}

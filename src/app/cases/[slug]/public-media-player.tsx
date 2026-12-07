@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 type PublicMediaPlayerProps = {
+  links: { signIn: string; membership: string };
   recordingId: string;
   title: string;
   mimeType: string | null;
@@ -37,6 +38,7 @@ async function readJsonResponse(response: Response) {
 }
 
 export default function PublicMediaPlayer({
+  links,
   recordingId,
   title,
   mimeType,
@@ -149,13 +151,13 @@ export default function PublicMediaPlayer({
         </p>
         <div className="flex flex-wrap items-center gap-4">
           <Link
-            href="/membership"
+            href={links.membership}
             className="inline-flex min-h-12 items-center justify-center border border-[#c8a66a] bg-[#c8a66a] px-6 text-xs font-extrabold uppercase tracking-[0.1em] text-[#111318] transition hover:bg-[#e1c58f]"
           >
             Unlock recording
           </Link>
           <Link
-            href="/login"
+            href={links.signIn}
             className="text-xs font-extrabold uppercase tracking-[0.1em] text-[#a8adb5] transition hover:text-[#e1c58f]"
           >
             Already a member? Sign in →
@@ -204,7 +206,7 @@ export default function PublicMediaPlayer({
 
           {requiresSignIn ? (
             <Link
-              href="/login"
+              href={links.signIn}
               className="mt-5 inline-flex min-h-12 items-center justify-center border border-[#c8a66a] bg-[#c8a66a] px-6 text-xs font-extrabold uppercase tracking-[0.1em] text-[#111318] transition hover:bg-[#e1c58f]"
             >
               Sign in
@@ -213,7 +215,7 @@ export default function PublicMediaPlayer({
 
           {requiresMembership ? (
             <Link
-              href="/membership"
+              href={links.membership}
               className="mt-5 inline-flex min-h-12 items-center justify-center border border-[#c8a66a] bg-[#c8a66a] px-6 text-xs font-extrabold uppercase tracking-[0.1em] text-[#111318] transition hover:bg-[#e1c58f]"
             >
               Unlock Recording - $2.99/month
@@ -265,7 +267,7 @@ export default function PublicMediaPlayer({
 
       {requiresSignIn ? (
         <Link
-          href="/login"
+          href={links.signIn}
           className="mt-5 inline-flex min-h-12 items-center justify-center border border-white/20 px-6 text-xs font-extrabold uppercase tracking-[0.1em] text-[#f4f1e9] transition hover:border-[#c8a66a] hover:text-[#e1c58f]"
         >
           Sign in
@@ -274,7 +276,7 @@ export default function PublicMediaPlayer({
 
       {requiresMembership ? (
         <Link
-          href="/membership"
+          href={links.membership}
           className="mt-5 inline-flex min-h-12 items-center justify-center border border-[#c8a66a] px-6 text-xs font-extrabold uppercase tracking-[0.1em] text-[#e1c58f] transition hover:bg-[#c8a66a]/10"
         >
           Unlock Recording - $2.99/month

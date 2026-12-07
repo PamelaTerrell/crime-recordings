@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import LoginForm from "./login-form";
+import { continuationFieldsFor, continuationHref, parseContinuation, resolveContinuation } from "@/lib/continuation";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = {
@@ -13,19 +14,20 @@ export const metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { next } = await searchParams;
-  const destination =
-    next === "/membership" ? "/membership" : "/cases";
+  const query = await searchParams;
   const supabase = await createClient();
+  const continuation = await resolveContinuation(supabase, parseContinuation(query, ["error"]));
+  const invalidLink = query.error === "invalid-link" || query.error === "missing-code";
 
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
 
-  if (user) {
-    redirect(destination);
+  if (user && !error) {
+    redirect(continuationHref(continuation));
   }
 
   return (
@@ -51,7 +53,12 @@ export default async function LoginPage({
           account is free. Members-only access requires a paid subscription.
         </p>
 
-        <LoginForm />
+        {invalidLink && (
+          <p className="form-message form-error" role="alert">
+            This sign-in link is invalid or has expired. Enter your email to request a new link.
+          </p>
+        )}
+        <LoginForm fields={Array.from(continuationFieldsFor(continuation))} invalidLink={invalidLink} />
 
         <p className="auth-fine-print">
           By continuing, you agree to our{" "}

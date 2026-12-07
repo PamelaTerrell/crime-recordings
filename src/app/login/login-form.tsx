@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState } from "react";
-import { useSearchParams } from "next/navigation";
 import {
   requestMagicLink,
   type LoginState,
@@ -9,10 +8,13 @@ import {
 
 const INITIAL_STATE: LoginState = {};
 
-export default function LoginForm() {
-  const searchParams = useSearchParams();
-  const next = searchParams.get("next") ?? "";
-
+export default function LoginForm({
+  fields,
+  invalidLink,
+}: {
+  fields: [string, string][];
+  invalidLink: boolean;
+}) {
   const [state, formAction, pending] = useActionState(
     requestMagicLink,
     INITIAL_STATE,
@@ -20,7 +22,7 @@ export default function LoginForm() {
 
   return (
     <form action={formAction} className="login-form">
-      <input type="hidden" name="next" value={next} />
+      {fields.map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
       <div className="form-field">
         <label htmlFor="email">Email address</label>
 
@@ -37,7 +39,7 @@ export default function LoginForm() {
       </div>
 
       <button className="login-submit" type="submit" disabled={pending}>
-        {pending ? "Sending secure link…" : "Email me a sign-in link"}
+        {pending ? "Sending secure link…" : invalidLink ? "Email Me a New Sign-In Link" : "Email me a sign-in link"}
       </button>
 
       {state.error && (

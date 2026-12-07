@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import type { CaseIntent } from "@/lib/continuation";
 
 type CheckoutResponse = {
   checkoutUrl?: string;
@@ -9,7 +10,7 @@ type CheckoutResponse = {
   alreadySubscribed?: boolean;
 };
 
-export default function CheckoutButton() {
+export default function CheckoutButton({ caseIntent, signInUrl }: { caseIntent?: CaseIntent; signInUrl: string }) {
   const checkoutInProgress = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -25,6 +26,10 @@ export default function CheckoutButton() {
         "/api/stripe/create-checkout-session",
         {
           method: "POST",
+          ...(caseIntent && {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ case: caseIntent.slug, section: caseIntent.section }),
+          }),
         },
       );
 
@@ -32,7 +37,7 @@ export default function CheckoutButton() {
         (await response.json()) as CheckoutResponse;
 
       if (data.requiresSignIn) {
-        window.location.href = "/login?next=/membership";
+        window.location.href = signInUrl;
         return;
       }
 
