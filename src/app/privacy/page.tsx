@@ -242,6 +242,14 @@ export default function PrivacyPage() {
                 provide their services.
               </PolicyText>
 
+              <PolicyText>
+                If you choose Continue with Google, Google shares your account
+                identifier, email address, and basic profile information, such as
+                your name and profile image, with our authentication provider,
+                Supabase. We use this information to sign you in and associate
+                your sign-in method with your account.
+              </PolicyText>
+
               <div className="mt-7 grid gap-px overflow-hidden border border-white/10 bg-white/10 sm:grid-cols-2">
                 <ProviderCard
                   name="Supabase"

@@ -11,3 +11,15 @@ export async function hasVerifiedAdministrator(session: SupabaseClient): Promise
     .select("role").eq("user_id", user.id).maybeSingle();
   return !error && data?.role === "admin";
 }
+
+export async function hasPrivilegedAssurance(session: SupabaseClient, userId: string) {
+  const { data, error } = await session.auth.getClaims();
+  return !error && data?.claims.sub === userId && data.claims.aal === "aal2";
+}
+
+export async function readStaffRole(session: SupabaseClient, userId: string) {
+  const { data, error } = await session.from("user_roles").select("role").eq("user_id", userId).maybeSingle();
+  const role = data?.role;
+  if (!error && (role === "admin" || role === "editor" || role === "researcher")) return role;
+  return null;
+}
