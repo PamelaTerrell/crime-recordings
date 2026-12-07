@@ -5,9 +5,9 @@ import LoginForm from "./login-form";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = {
-  title: "Member Sign In",
+  title: "Sign In",
   description:
-    "Sign in securely to your Crime Recordings member account.",
+    "Sign in securely or create a free Crime Recordings account.",
 };
 
 export default async function LoginPage({
@@ -42,20 +42,22 @@ export default async function LoginPage({
           />
         </Link>
 
-        <p className="auth-eyebrow">Secure member access</p>
+        <p className="auth-eyebrow">Crime Recordings account</p>
 
-        <h1>Sign in to Crime Recordings</h1>
+        <h1>Sign in or create a free account</h1>
 
         <p className="auth-introduction">
-          Enter your email address and we will send you a secure, single-use
-          sign-in link. No password is required.
+          Enter your email for a secure, single-use sign-in link. Creating an
+          account is free. Members-only access requires a paid subscription.
         </p>
 
         <LoginForm />
 
         <p className="auth-fine-print">
-          By continuing, you agree to use the archive responsibly and in
-          accordance with our future membership terms.
+          By continuing, you agree to our{" "}
+          <Link href="/terms" className="underline! underline-offset-4">Terms of Service</Link>
+          {" "}and{" "}
+          <Link href="/privacy" className="underline! underline-offset-4">Privacy Policy</Link>.
         </p>
 
         <Link href="/" className="auth-home-link">

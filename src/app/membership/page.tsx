@@ -1,164 +1,166 @@
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { loadDocumentMembership } from "@/lib/case-document-access";
 import { signOut } from "@/app/login/actions";
 import CheckoutButton from "./checkout-button";
 
 export const metadata: Metadata = {
   title: "Membership | Crime Recordings",
   description:
-    "Join Crime Recordings for full access to members-only case audio, video, interviews, interrogations, and public-record media.",
-  alternates: {
-    canonical: "/membership",
-  },
+    "Explore members-only recordings, case photographs, and investigative documents across the Crime Recordings archive for $2.99 per month.",
+  alternates: { canonical: "/membership" },
 };
 
-const MEMBERSHIP_FEATURES = [
-  "Full members-only case recordings",
-  "Extended interviews and interrogations",
-  "Complete audio and video archives",
-  "New case material as it is published",
-  "Secure streaming from the Crime Recordings archive",
+const features = [
+  "Access to members-only materials across the archive",
+  "Police interviews and interrogations",
+  "Original audio and video recordings",
+  "Case photographs",
+  "Investigative and case documents",
+  "New members-only materials as they are published",
 ];
 
-export default async function MembershipPage() {
-  const supabase = await createClient();
+const primaryAction =
+  "inline-flex min-h-14 w-full items-center justify-center bg-[#c8a66a] px-4 py-3 text-center text-sm font-bold leading-5 text-[#111318]! hover:bg-[#e1c58f] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f]";
 
+export default async function MembershipPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ checkout?: string | string[] }>;
+}) {
+  const { checkout } = await searchParams;
+  const supabase = await createClient();
   const {
     data: { user },
+    error: authError,
   } = await supabase.auth.getUser();
 
-  const isSignedIn = Boolean(user);
+  let verificationFailed = Boolean(authError && !isAuthSessionMissingError(authError));
+  let activeMembership = false;
+
+  if (user && !verificationFailed) {
+    try {
+      activeMembership = (await loadDocumentMembership(supabase, user.id)).eligible;
+    } catch {
+      verificationFailed = true;
+    }
+  }
 
   return (
     <main className="min-h-screen bg-[#080b0f] text-[#f4f1e9]">
       <header className="public-page-header flex min-h-24 items-center justify-between gap-6 border-b border-white/10 px-5 py-5 md:px-10 lg:px-16">
-        <Link
-          href="/"
-          className="font-serif text-2xl font-medium tracking-tight"
-        >
+        <Link href="/" className="font-serif text-2xl font-medium tracking-tight">
           Crime Recordings
         </Link>
-
-        <nav className="public-page-nav flex items-center gap-5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]">
-          <Link
-            href="/cases"
-            className="transition hover:text-[#e1c58f]"
-          >
-            Cases
-          </Link>
-
-          {isSignedIn ? (
+        <nav
+          aria-label="Primary navigation"
+          className="public-page-nav flex items-center gap-5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]"
+        >
+          <Link href="/cases">Cases</Link>
+          {user ? (
             <>
-              <span className="hidden text-[#8fc6a3] sm:inline">
-                Signed in
-              </span>
-
-              <Link
-                href="/account"
-                className="transition hover:text-[#e1c58f]"
-              >
-                My Account
-              </Link>
-
+              <Link href="/account">My Account</Link>
               <form action={signOut}>
-                <button
-                  type="submit"
-                  className="cursor-pointer text-[#a8adb5] transition hover:text-[#e1c58f]"
-                >
-                  Sign out
-                </button>
+                <button type="submit" className="cursor-pointer">Sign out</button>
               </form>
             </>
           ) : (
-            <Link
-              href="/login?next=/membership"
-              className="transition hover:text-[#e1c58f]"
-            >
-              Sign in
-            </Link>
+            <Link href="/login?next=/membership">Sign in</Link>
           )}
         </nav>
       </header>
 
-      <section className="px-5 py-20 md:px-10 lg:px-16 lg:py-28">
-        <div className="mx-auto grid max-w-[1400px] gap-14 min-[840px]:grid-cols-[minmax(0,1fr)_minmax(0,0.78fr)] min-[840px]:items-start xl:grid-cols-[minmax(0,1fr)_430px] xl:gap-24">
+      <div className="mx-auto max-w-[1192px] px-5 md:px-10 lg:px-16">
+        {checkout === "canceled" && (
+          <p role="status" className="mt-5 border-l-2 border-[#c8a66a] bg-[#10151b] px-4 py-3 text-sm leading-6 text-[#e1c58f]">
+            You returned from checkout. You can try again or review your membership in{" "}
+            <Link href="/account" className="underline! underline-offset-4">My Account</Link>.
+          </p>
+        )}
+
+        <section className="grid items-start gap-5 py-7 sm:gap-7 sm:py-10 min-[880px]:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] min-[880px]:gap-12 min-[880px]:py-16">
           <div>
-            <p className="mb-5 text-xs font-extrabold uppercase tracking-[0.24em] text-[#e1c58f]">
-              Crime Recordings membership
+            <p className="mb-3 text-xs font-extrabold uppercase tracking-[0.16em] text-[#e1c58f]">
+              Crime Recordings Membership
             </p>
-
-            <h1 className="m-0 max-w-5xl font-serif text-[clamp(2.75rem,9vw,8rem)] font-medium leading-[0.9] tracking-[-0.055em] [overflow-wrap:anywhere]">
-              Go beyond the public excerpts.
+            <h1 className="m-0 max-w-[13ch] font-serif text-[clamp(2.5rem,7vw,5.5rem)] font-medium leading-[0.98] tracking-[-0.045em]">
+              Go Beyond the Headlines.
             </h1>
-
-            <p className="mt-8 max-w-3xl text-lg leading-9 text-[#b8bcc2] md:text-xl">
-              Access complete members-only recordings and explore
-              the documented media behind each case.
+            <p className="mt-3 max-w-[42ch] text-base leading-6 text-[#c0c4cb] sm:mt-5 sm:text-lg sm:leading-7">
+              Explore original public-record materials from real criminal investigations.
             </p>
-
-            <div className="mt-14 border-t border-white/10">
-              {MEMBERSHIP_FEATURES.map((feature, index) => (
-                <div
-                  key={feature}
-                  className="grid grid-cols-[45px_minmax(0,1fr)] gap-5 border-b border-white/10 py-5"
-                >
-                  <span className="font-serif text-xl text-[#c8a66a]">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-
-                  <p className="m-0 text-base leading-7 text-[#d8d9dc]">
-                    {feature}
-                  </p>
-                </div>
-              ))}
-            </div>
           </div>
 
-          <aside className="border border-[#c8a66a]/40 bg-[#10151b] p-5 sm:p-7 md:p-9 lg:sticky lg:top-8">
-            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#e1c58f]">
-              Introductory membership
+          <div className="border border-[#c8a66a]/45 bg-[#10151b] p-4 sm:p-6">
+            {verificationFailed ? (
+              <>
+                <p role="status" className="mb-3 text-sm leading-6 text-[#f4f1e9]">
+                  We couldn’t verify your membership status. Please check My Account or try again.
+                </p>
+                <Link href="/account" className={primaryAction}>Check My Account</Link>
+              </>
+            ) : activeMembership ? (
+              <>
+                <p className="mb-3 text-sm font-bold text-[#9ed6b0]">Your membership is active</p>
+                <Link href="/cases" className={primaryAction}>Explore the Case Archive</Link>
+                <Link href="/account" className="mt-1 inline-flex min-h-11 items-center text-sm text-[#e1c58f]! underline! underline-offset-4">
+                  Manage membership
+                </Link>
+              </>
+            ) : (
+              <>
+                <p className="mb-3 flex flex-wrap items-baseline gap-x-2 text-[#f4f1e9]">
+                  <span className="font-serif text-4xl leading-none sm:text-5xl">$2.99</span>
+                  <span className="text-sm text-[#c0c4cb]">per month</span>
+                </p>
+                {user ? (
+                  <CheckoutButton />
+                ) : (
+                  <>
+                    <Link href="/login?next=/membership" className={primaryAction}>
+                      Sign In or Create a Free Account
+                    </Link>
+                    <p className="mt-2 text-sm leading-5 text-[#c0c4cb]">
+                      Creating an account is free. Members-only access requires a paid subscription.
+                    </p>
+                  </>
+                )}
+                <p className="mt-3 text-sm leading-5 text-[#c0c4cb]">
+                  Membership renews monthly until canceled. Stripe securely processes your payment.
+                </p>
+              </>
+            )}
+            <p className="mt-3 text-sm leading-5 text-[#c0c4cb]">
+              Cancel in My Account. Access ordinarily continues through the end of the paid billing period.
             </p>
-
-            <div className="mt-7 flex items-end gap-3">
-              <span className="font-serif text-[clamp(3.5rem,7vw,4.5rem)] leading-none text-[#f4f1e9]">
-                $2.99
-              </span>
-
-              <span className="pb-2 text-sm uppercase tracking-[0.12em] text-[#a8adb5]">
-                per month
-              </span>
+            <div className="mt-1 flex flex-wrap gap-x-4 text-sm text-[#e1c58f]">
+              <Link href="/terms#cancellation" className="inline-flex min-h-11 items-center underline! underline-offset-4">Cancellation</Link>
+              <Link href="/about#contact" className="inline-flex min-h-11 items-center underline! underline-offset-4">Support</Link>
+              <Link href="/privacy" className="inline-flex min-h-11 items-center underline! underline-offset-4">Privacy</Link>
+              <Link href="/terms" className="inline-flex min-h-11 items-center underline! underline-offset-4">Terms</Link>
             </div>
+          </div>
+        </section>
 
-            <p className="mt-7 text-base leading-8 text-[#a8adb5]">
-              Membership renews monthly until canceled. Your access
-              continues while your subscription remains active.
-            </p>
-
-            <div className="mt-8">
-              <CheckoutButton />
-            </div>
-
-            <p className="mt-6 text-xs leading-6 text-[#747b84]">
-              Secure checkout and recurring billing are processed
-              through Stripe.
-            </p>
-          </aside>
-        </div>
-      </section>
-
-      <footer className="flex flex-col justify-between gap-5 border-t border-white/10 px-5 py-10 text-sm text-[#747b84] md:flex-row md:px-10 lg:px-16">
-        <p className="m-0">
-          Crime Recordings · Public-record documentary archive
-        </p>
-
-        <Link
-          href="/cases"
-          className="text-[#e1c58f] transition hover:text-[#f4f1e9]"
-        >
-          Browse cases
-        </Link>
-      </footer>
+        <section className="border-t border-white/10 py-7 sm:py-10">
+          <h2 className="font-serif text-3xl font-medium sm:text-4xl">What membership includes</h2>
+          <ul className="mt-4 grid gap-x-10 sm:grid-cols-2">
+            {features.map((feature) => (
+              <li key={feature} className="border-b border-white/10 py-3 leading-6 text-[#d8d9dc]">
+                {feature}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 text-sm leading-6 text-[#c0c4cb]">
+            Case information and selected materials are available to everyone.
+          </p>
+          <Link href="/cases" className="inline-flex min-h-11 items-center text-sm font-bold text-[#e1c58f]! underline! underline-offset-4">
+            Browse the public archive
+          </Link>
+        </section>
+      </div>
     </main>
   );
 }

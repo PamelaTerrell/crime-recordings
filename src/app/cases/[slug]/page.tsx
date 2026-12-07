@@ -1,3 +1,4 @@
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import EvidenceDownloadLink from "./evidence-download-link";
 import { publicEvidenceDownload } from "@/lib/evidence-download";
 import type { Metadata } from "next";
@@ -138,7 +139,7 @@ async function getPublishedCase(slug: string) {
   }
 
   let hasCaseAccess = false;
-  let documentVerificationFailed = Boolean(userError);
+  let documentVerificationFailed = Boolean(userError && !isAuthSessionMissingError(userError));
   if (user) {
     try {
       hasCaseAccess = (await loadCaseAccess(supabase, supabaseAdmin, caseItem)).eligible;

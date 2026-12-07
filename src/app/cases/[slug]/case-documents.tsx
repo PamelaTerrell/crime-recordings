@@ -47,7 +47,7 @@ function formatFileSize(bytes: number | null) {
   ).toFixed(2)} GB`;
 }
 
-const actionClass = "inline-flex min-h-12 w-full items-center justify-center border border-[#c8a66a] px-4 py-2 text-sm font-semibold text-[#e1c58f] transition hover:bg-[#c8a66a] hover:text-[#111318] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f] sm:w-auto";
+const actionClass = "inline-flex min-h-12 w-full items-center justify-center border border-[#c8a66a] px-4 py-2 text-sm font-semibold text-[#e1c58f]! transition hover:bg-[#c8a66a] hover:text-[#111318]! focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f] sm:w-auto";
 
 export default function CaseDocuments({
   documents,
@@ -58,7 +58,7 @@ export default function CaseDocuments({
 }: CaseDocumentsProps) {
   const verificationNotice = documentVerificationFailed ? (
     <p role="status" className="mt-4 text-sm text-[#d8d9dc]">
-      Membership access could not be verified. Protected documents remain locked; please try again.
+      We couldn’t check document access. Please try again.
     </p>
   ) : null;
 
@@ -121,9 +121,16 @@ export default function CaseDocuments({
                       ) : documentVerificationFailed ? (
                         <span className="text-sm text-[#a8adb5]">Access verification unavailable</span>
                       ) : (
-                        <Link href={isAuthenticated ? "/membership" : "/login"} className={actionClass}>
-                          {isAuthenticated ? "Membership required" : "Sign in for member access"}
-                        </Link>
+                        <div className="flex flex-wrap gap-2 sm:flex-col sm:items-start">
+                          <Link href="/membership" className={actionClass}>
+                            View membership
+                          </Link>
+                          {!isAuthenticated && (
+                            <Link href="/login" className={actionClass}>
+                              Sign in
+                            </Link>
+                          )}
+                        </div>
                       )}
                     </li>
                   );

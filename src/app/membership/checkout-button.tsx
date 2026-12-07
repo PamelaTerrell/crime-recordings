@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 type CheckoutResponse = {
   checkoutUrl?: string;
@@ -10,10 +10,13 @@ type CheckoutResponse = {
 };
 
 export default function CheckoutButton() {
+  const checkoutInProgress = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
   async function startCheckout() {
+    if (checkoutInProgress.current) return;
+    checkoutInProgress.current = true;
     setPending(true);
     setError("");
 
@@ -46,6 +49,7 @@ export default function CheckoutButton() {
           ? checkoutError.message
           : "Checkout could not be started.",
       );
+      checkoutInProgress.current = false;
       setPending(false);
     }
   }
@@ -56,21 +60,22 @@ export default function CheckoutButton() {
         type="button"
         onClick={startCheckout}
         disabled={pending}
-        className="inline-flex min-h-14 w-full items-center justify-center border border-[#c8a66a] bg-[#c8a66a] px-8 text-xs font-extrabold uppercase tracking-[0.12em] text-[#111318] transition hover:bg-[#e1c58f] disabled:cursor-wait disabled:opacity-60 sm:w-auto"
+        className="inline-flex min-h-14 w-full items-center justify-center bg-[#c8a66a] px-4 py-3 text-center text-sm font-bold leading-5 text-[#111318]! hover:bg-[#e1c58f] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f] disabled:cursor-wait disabled:opacity-70"
       >
-        {pending
-          ? "Preparing secure checkout…"
-          : "Become a member"}
+        {error ? "Try Checkout Again" : "Become a Member — $2.99/month"}
       </button>
 
-      {error ? (
-        <p
-          role="alert"
-          className="mt-5 border border-red-400/40 bg-red-400/10 px-4 py-3 text-sm leading-6 text-red-200"
-        >
+      {pending && (
+        <p role="status" className="mt-2 text-sm leading-5 text-[#e1c58f]">
+          Preparing secure checkout…
+        </p>
+      )}
+
+      {error && (
+        <p role="alert" className="mt-3 border border-red-400/40 bg-red-400/10 px-3 py-2 text-sm leading-6 text-red-200">
           {error}
         </p>
-      ) : null}
+      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { hasVerifiedAdministrator } from "@/lib/admin-content-access";
 import { documentSubscriptionEligibility } from "@/lib/case-document-access";
 import type { Metadata } from "next";
@@ -229,14 +230,16 @@ export default async function CasesArchivePage({
 
   const {
     data: { user },
+    error: authError,
   } = await supabase.auth.getUser();
 
   const isSignedIn = Boolean(user);
+  let membershipVerificationFailed = Boolean(authError && !isAuthSessionMissingError(authError));
 
   const hasAdministratorAccess = await hasVerifiedAdministrator(supabase);
   let hasActiveMembership = hasAdministratorAccess;
 
-  if (user && !hasActiveMembership) {
+  if (user && !hasActiveMembership && !membershipVerificationFailed) {
     const { data: subscriptions, error: subscriptionError } =
       await supabase
         .from("subscriptions")
@@ -244,6 +247,7 @@ export default async function CasesArchivePage({
         .eq("user_id", user.id);
 
     if (subscriptionError) {
+      membershipVerificationFailed = true;
       console.error(
         "Unable to check archive membership:",
         subscriptionError.message,
@@ -649,18 +653,35 @@ export default async function CasesArchivePage({
           </h1>
 
           <div className="mt-7 grid gap-10 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
-            <p className="m-0 max-w-4xl text-base leading-8 text-[#b8bcc2] md:text-lg">
-              Explore documented
-              criminal cases through
-              original interviews,
-              interrogations, dispatch
-              calls, body-camera
-              footage, courtroom
-              recordings, crime-scene
-              images, investigative
-              documents, and other
-              public-record media.
-            </p>
+            <div>
+              <p className="m-0 max-w-4xl text-base leading-8 text-[#b8bcc2] md:text-lg">
+                Explore documented criminal cases through original interviews, interrogations,
+                dispatch calls, body-camera footage, courtroom recordings, crime-scene images,
+                investigative documents, and other public-record media.
+              </p>
+
+              <div className="mt-5">
+                {membershipVerificationFailed && (
+                  <p role="status" className="mb-3 text-sm leading-6 text-[#c0c4cb]">
+                    We couldn’t verify your membership status.
+                  </p>
+                )}
+                <Link
+                  href={hasAdministratorAccess ? "/admin" : hasActiveMembership || membershipVerificationFailed ? "/account" : "/membership"}
+                  className="inline-flex min-h-14 items-center justify-center bg-[#c8a66a] px-5 py-3 text-center text-sm font-bold leading-5 text-[#111318]! hover:bg-[#e1c58f] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f]"
+                >
+                  {hasAdministratorAccess
+                    ? "Administrator Access Active · Control Room"
+                    : hasActiveMembership
+                      ? "Member Access Active · My Account"
+                      : membershipVerificationFailed
+                        ? "Check My Account"
+                        : isSignedIn
+                          ? "Become a Member — $2.99/month"
+                          : "Explore Membership — $2.99/month"}
+                </Link>
+              </div>
+            </div>
 
             <div className="grid grid-cols-2 gap-x-8 gap-y-6 border-l border-[#c8a66a]/40 pl-6 sm:grid-cols-4">
               <div>
@@ -1191,53 +1212,6 @@ export default async function CasesArchivePage({
               </div>
             </div>
           )}
-        </div>
-      </section>
-
-      {/* ARCHIVE ACCESS */}
-      <section className="border-t border-white/10 bg-[#0b0f14] px-5 py-16 md:px-10 lg:px-16">
-        <div className="mx-auto grid max-w-[1500px] gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-          <div>
-            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#e1c58f]">
-              Archive access
-            </p>
-
-            <h2 className="mt-4 max-w-4xl font-serif text-4xl font-medium md:text-5xl">
-              Public case
-              information. Secure
-              media access.
-            </h2>
-
-            <p className="mt-5 max-w-3xl leading-8 text-[#a8adb5]">
-              {hasAdministratorAccess
-                ? "Administrator Access Active — All published archive materials are available to you."
-                : hasActiveMembership
-                ? "Member Access Active — Your subscription includes access to members-only recordings throughout the archive. Thank you for supporting Crime Recordings."
-                : "Published case facts are available publicly. Unlock complete recordings, interviews, and extended case materials with a Crime Recordings membership."}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <Link
-              href={hasAdministratorAccess ? "/admin" : hasActiveMembership ? "/account" : "/membership"}
-              className="inline-flex min-h-14 items-center justify-center border border-[#c8a66a] bg-[#c8a66a] px-7 text-xs font-extrabold uppercase tracking-[0.1em] text-[#111318] transition hover:bg-[#e1c58f]"
-            >
-              {hasAdministratorAccess
-                ? "Administrator · Control Room"
-                : hasActiveMembership
-                ? "Membership Active · My Account"
-                : isSignedIn
-                  ? "Become a Member"
-                  : "View Membership"}
-            </Link>
-
-            <Link
-              href={isSignedIn ? "/account" : "/login"}
-              className="inline-flex min-h-14 items-center justify-center border border-white/15 px-7 text-xs font-extrabold uppercase tracking-[0.1em] text-[#d8d9dc] transition hover:border-white/30"
-            >
-              {isSignedIn ? "My Account" : "Sign in"}
-            </Link>
-          </div>
         </div>
       </section>
 
