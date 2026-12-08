@@ -1,3 +1,4 @@
+import { readPrivilegedRole } from "@/lib/admin-content-access";
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
@@ -24,11 +25,7 @@ export async function PATCH(
     }
 
     const { data: roleRecord, error: roleError } =
-      await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", user.id)
-        .maybeSingle();
+      await readPrivilegedRole(supabase, user.id);
 
     if (roleError) {
       return NextResponse.json(
@@ -175,11 +172,7 @@ export async function DELETE(
       );
     }
 
-    const { data: roleRecord, error: roleError } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    const { data: roleRecord, error: roleError } = await readPrivilegedRole(supabase, user.id);
 
     if (roleError) {
       return NextResponse.json(

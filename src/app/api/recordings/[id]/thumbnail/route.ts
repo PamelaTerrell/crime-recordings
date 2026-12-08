@@ -1,3 +1,4 @@
+import { readPrivilegedRole } from "@/lib/admin-content-access";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { NextResponse } from "next/server";
@@ -35,11 +36,7 @@ export async function GET(
     }
 
     const { data: roleRecord, error: roleError } =
-      await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", user.id)
-        .maybeSingle();
+      await readPrivilegedRole(supabase, user.id);
 
     if (roleError) {
       return NextResponse.json(

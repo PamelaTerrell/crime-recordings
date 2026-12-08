@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { NextRequest } from "next/server.js";
-import { continuation as nav, checkout, load } from "./phase-b1-fixture.mjs";
+import { continuation as nav, checkout, google, load } from "./phase-b1-fixture.mjs";
 
 const canonical = nav.siteOrigin();
 const caseIntent = { slug: "example-case", section: "recordings" };
@@ -43,7 +43,7 @@ function fixture({ available = true, invalid = false, user = null, initialError 
       signInWithOtp: async params => { attempts.push(params); return { error: null }; },
     },
   };
-  const mocks = { "@/lib/continuation": nav, "@/lib/checkout-continuation": checkout, "@/lib/supabase/server": {createClient:async()=>supabase} };
+  const mocks = { "@/lib/continuation": nav, "@/lib/google-sign-in": google, "next/headers": { cookies: async () => ({ get: () => undefined, set: () => {} }) }, "@/lib/checkout-continuation": checkout, "@/lib/supabase/server": {createClient:async()=>supabase} };
   return { attempts, supabase, mocks };
 }
 

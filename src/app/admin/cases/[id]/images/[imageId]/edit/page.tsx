@@ -1,3 +1,4 @@
+import { readPrivilegedRole } from "@/lib/admin-content-access";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -28,11 +29,7 @@ export default async function EditCaseImagePage({
   }
 
   const { data: roleRecord, error: roleError } =
-    await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    await readPrivilegedRole(supabase, user.id);
 
   if (roleError) {
     throw new Error(
@@ -108,11 +105,7 @@ export default async function EditCaseImagePage({
     }
 
     const { data: roleRecord, error: roleError } =
-      await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", user.id)
-        .maybeSingle();
+      await readPrivilegedRole(supabase, user.id);
 
     if (roleError) {
       throw new Error(

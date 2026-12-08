@@ -1,3 +1,4 @@
+import { readPrivilegedRole } from "@/lib/admin-content-access";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -26,11 +27,7 @@ export default async function EditDocumentPage({
   }
 
   const { data: roleRecord, error: roleError } =
-    await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    await readPrivilegedRole(supabase, user.id);
 
   if (
     roleError ||

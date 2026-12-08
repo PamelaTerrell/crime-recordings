@@ -80,7 +80,9 @@ function fixture(options = {}) {
     };
     return builder;
   };
-  const session = { from: (table) => query(table), auth: { async getUser() {
+  const session = { from: (table) => query(table), auth: {
+    async getClaims() { return { data: { claims: { sub: user.id, aal: options.aal ?? "aal2" } }, error: null }; },
+    async getUser() {
     return { data: { user: options.user === undefined ? user : options.user }, error: options.authError ? new Error("AUTH SECRET") : null };
   } } };
   const mocks = {

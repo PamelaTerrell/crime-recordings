@@ -2306,3 +2306,57 @@ background 180ms ease,
     grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
   }
 }
+
+@font-face {
+  font-family: "Google Sans";
+  src: url("/google/google-sans-medium.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+.google-sign-in {
+  align-items: center;
+  background: #fff;
+  border: 1px solid #747775;
+  border-radius: 4px;
+  color: #1f1f1f;
+  cursor: pointer;
+  display: flex;
+  font: 500 14px/20px "Google Sans", Arial, sans-serif;
+  gap: 10px;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  width: 100%;
+}
+
+.google-sign-in img { flex: none; object-fit: contain; }
+.google-sign-in:hover:not(:disabled) { background: #f8f9ff; }
+
+.google-sign-in:disabled {
+  cursor: wait;
+  opacity: .8;
+}
+
+.google-sign-in:focus-visible {
+  outline: 2px solid #e1c58f;
+  outline-offset: 3px;
+}
+
+.auth-method-divider {
+  align-items: center;
+  color: #b2b7bf;
+  display: flex;
+  font-size: .875rem;
+  gap: .75rem;
+  margin: 1rem 0;
+}
+
+.auth-method-divider::before,
+.auth-method-divider::after {
+  background: #30343c;
+  content: "";
+  flex: 1;
+  height: 1px;
+}

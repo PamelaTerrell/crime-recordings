@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { hasPrivilegedAssurance } from "@/lib/admin-content-access";
 import { PurchaseError } from "@/lib/case-purchase";
 
 export const purchaseOperationHeaders = { "Cache-Control": "private, no-store", "Vary": "Cookie" };
@@ -8,6 +9,9 @@ export async function requirePurchaseAdmin() {
   const session = await createClient();
   const { data: { user }, error } = await session.auth.getUser();
   if (error || !user) throw new PurchaseError(401, "Administrator sign-in required.");
+  if (!await hasPrivilegedAssurance(session, user.id)) {
+    throw new PurchaseError(403, "Administrator verification required.");
+  }
   const role = await session.rpc("case_purchase_admin_context");
   if (role.error || role.data !== user.id) throw new PurchaseError(403, "Administrator permission required.");
   return { session, user };

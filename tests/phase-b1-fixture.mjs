@@ -30,3 +30,5 @@ export const checkout = load("src/lib/checkout-continuation.ts", {
   "@/lib/continuation": continuation,
   "@/lib/case-document-access": publication,
 });
+
+export const google = load("src/lib/google-sign-in.ts", { "@/lib/continuation": continuation });

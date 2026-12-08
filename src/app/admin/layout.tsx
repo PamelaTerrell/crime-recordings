@@ -1,3 +1,4 @@
+import { hasPrivilegedAssurance } from "@/lib/admin-content-access";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
@@ -47,6 +48,10 @@ export default async function AdminLayout({
 
   if (!role || !["admin", "editor"].includes(role)) {
     redirect("/account");
+  }
+
+  if (!await hasPrivilegedAssurance(supabase, user.id)) {
+    redirect("/auth/mfa");
   }
 
   return (

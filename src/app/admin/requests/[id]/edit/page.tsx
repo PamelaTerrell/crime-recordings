@@ -1,3 +1,4 @@
+import { readPrivilegedRole } from "@/lib/admin-content-access";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
@@ -10,11 +11,7 @@ async function requireRequestEditor() {
     throw new Error("You must sign in to edit requests.");
   }
 
-  const { data: roleRecord, error: roleError } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const { data: roleRecord, error: roleError } = await readPrivilegedRole(supabase, user.id);
 
   if (roleError) {
     throw new Error(`Unable to verify request editing permission: ${roleError.message}`);

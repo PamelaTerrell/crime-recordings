@@ -1,5 +1,6 @@
 "use server";
 
+import { readPrivilegedRole } from "@/lib/admin-content-access";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -61,11 +62,7 @@ async function requireEditorialAccess() {
     redirect("/login");
   }
 
-  const { data: roleRecord, error: roleError } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const { data: roleRecord, error: roleError } = await readPrivilegedRole(supabase, user.id);
 
   if (roleError) {
     throw new Error(`Unable to verify account role: ${roleError.message}`);

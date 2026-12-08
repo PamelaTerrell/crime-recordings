@@ -211,6 +211,10 @@ export default async function AccountPage() {
         )}
 
         <div className="account-actions">
+          {role?.role === "researcher" && (
+            <Link href="/auth/mfa" className="admin-primary-link">Verify staff access</Link>
+          )}
+
           {(role?.role === "admin" ||
             role?.role === "editor") && (
             <Link
