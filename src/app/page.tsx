@@ -262,6 +262,18 @@ export default async function Home() {
                 criminal cases beyond headlines, summaries,
                 and commentary.
               </p>
+
+              <p className="mt-4 max-w-4xl text-base leading-7 text-[#b8bcc2]">
+                Browse selected public records without signing in. Creating
+                an account is free. An optional $2.99 monthly membership
+                unlocks members-only archive material.{" "}
+                <Link
+                  href="/privacy#google-sign-in"
+                  className="text-[#e1c58f] underline underline-offset-4"
+                >
+                  Account privacy
+                </Link>
+              </p>
             </div>
 
             <div className="grid gap-8 px-5 pt-9 md:px-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:px-16">

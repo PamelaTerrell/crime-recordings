@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   },
 };
 
-const EFFECTIVE_DATE = "July 22, 2026";
+const EFFECTIVE_DATE = "December 8, 2026";
 const PRIVACY_EMAIL = "privacy@crimerecordings.com";
 
 export default function PrivacyPage() {
@@ -101,6 +101,7 @@ export default function PrivacyPage() {
               <a href="#service-providers">
                 Service providers
               </a>
+              <a href="#google-sign-in">Google sign-in</a>
               <a href="#public-record-material">
                 Public-record material
               </a>
@@ -242,13 +243,56 @@ export default function PrivacyPage() {
                 provide their services.
               </PolicyText>
 
-              <PolicyText>
-                If you choose Continue with Google, Google shares your account
-                identifier, email address, and basic profile information, such as
-                your name and profile image, with our authentication provider,
-                Supabase. We use this information to sign you in and associate
-                your sign-in method with your account.
-              </PolicyText>
+              <section id="google-sign-in" aria-labelledby="google-sign-in-heading">
+                <h3
+                  id="google-sign-in-heading"
+                  className="mt-8 font-serif text-2xl font-medium text-[#f4f1e9]"
+                >
+                  Google sign-in
+                </h3>
+
+                <PolicyText>
+                  If you choose to sign in with Google, Google shares your
+                  account identifier, email address, and basic profile
+                  details such as your name and profile image with Supabase,
+                  our authentication provider. We use these details to sign
+                  you into your Crime Recordings account or create a free
+                  account. You can also sign in by email.
+                </PolicyText>
+
+                <PolicyText>
+                  Supabase stores these details as part of your linked
+                  sign-in identity. We protect information in transit with
+                  HTTPS and restrict access to the systems that process it.
+                  Our website session does not retain Google access or
+                  refresh tokens. If you separately start a paid membership,
+                  your account email may be shared with Stripe for checkout
+                  and billing.
+                </PolicyText>
+
+                <PolicyText>
+                  We use Google sign-in data for account authentication and
+                  related account services. We do not use it for targeted
+                  advertising, to train AI models, or to generate or alter
+                  images. We do not request access to Gmail, Google Drive,
+                  or Google Photos.
+                </PolicyText>
+
+                <PolicyText>
+                  We keep this information as long as reasonably necessary
+                  to provide and secure your account, subject to our
+                  retention practices below. You can revoke Google access
+                  in your Google Account connections. Revoking access does
+                  not delete your Crime Recordings account or cancel a paid
+                  membership. To request deletion of eligible account
+                  information, contact{" "}
+                  <a href={`mailto:${PRIVACY_EMAIL}`} className="underline underline-offset-4">
+                    {PRIVACY_EMAIL}
+                  </a>
+                  . We may verify your identity and retain information for
+                  the reasons described below.
+                </PolicyText>
+              </section>
 
               <div className="mt-7 grid gap-px overflow-hidden border border-white/10 bg-white/10 sm:grid-cols-2">
                 <ProviderCard
