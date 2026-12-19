@@ -142,6 +142,8 @@ export default function DocumentUploadForm({
   const [isSensitive, setIsSensitive] =
     useState(false);
 
+  const [isPhotographicExhibit, setIsPhotographicExhibit] = useState(false);
+
   const [sortOrder, setSortOrder] = useState(0);
 
   const [documentFile, setDocumentFile] =
@@ -330,6 +332,7 @@ export default function DocumentUploadForm({
             accessLevel,
             isPublished,
             isSensitive,
+            isPhotographicExhibit,
             sortOrder,
             objectKey: uploadUrlData.objectKey,
             originalFilename: documentFile.name,
@@ -628,6 +631,14 @@ export default function DocumentUploadForm({
             graphic photographs, or other sensitive material.
           </p>
         </div>
+
+        <label className="flex min-h-12 cursor-pointer items-start gap-4">
+          <input type="checkbox" checked={isPhotographicExhibit} onChange={event => setIsPhotographicExhibit(event.target.checked)} disabled={pending} className="mt-1 h-5 w-5 shrink-0 accent-[#c8a66a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f]" />
+          <span>
+            <strong className="block text-[#f4f1e9]">Classify as a photographic PDF exhibit</strong>
+            <small className="mt-1 block leading-6 text-[#a8adb5]">Select for PDFs that contain evidence photographs. When published, the PDF appears in Documents and the Photographic Evidence Collection. Access restrictions still apply.</small>
+          </span>
+        </label>
 
         <label className="flex cursor-pointer items-start gap-4">
           <input

@@ -1,0 +1,12 @@
+{
+  "deployment_id": "dpl_61r3MWTFT1fUJR1ypjsgKpUkQ9Ws",
+  "git_base": "086bae697f71a3f5f6bc92446a5399955cc63d23",
+  "verified_source_sha256": {
+    "src/app/api/public/case-documents/[id]/route.ts": "da53d631fd4b8271ea1534090b4da62dfb9a995fbc577db8f35a376e0a238172",
+    "src/app/cases/[slug]/page.tsx": "89deee00274dd6eedb6e78c5db678c296773c73ce77b989be42b06953d59776a",
+    "src/lib/case-document-access.ts": "797af37112e590ab361f8eb48de76ab8a79a4bfd6937fd17737329c020a164e3",
+    "supabase/migrations/20261026000000_public_case_document_catalog.sql": "8019603ff0cf7bc85bf53159cdd80564aea7eca992e62dbcd1f124bd18b47b71",
+    "tests/case-documents.README.md": "09dc706c8135eb2b912ce539fd65018cdb18c86c36028051dc6a24e9ff6fff9c",
+    "tests/case-documents.test.mjs": "d9fc79062f17c3959a6899cabf5d5529eba620d831a51f611775f0d114e03c5b"
+  }
+}

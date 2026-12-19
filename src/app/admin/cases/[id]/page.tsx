@@ -1,3 +1,5 @@
+import { hasVerifiedAdministrator } from "@/lib/admin-content-access";
+import ImageBulkEdit from "./images/image-bulk-edit";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -137,12 +139,15 @@ export default async function AdminCasePage({
       `,
     )
     .eq("case_id", caseItem.id)
+    .eq("upload_pending", false)
     .order("sort_order", {
       ascending: true,
     })
     .order("created_at", {
       ascending: true,
     });
+
+  const canBulkEditImages = await hasVerifiedAdministrator(supabase);
 
   if (caseImagesError) {
     throw new Error(
@@ -457,6 +462,10 @@ export default async function AdminCasePage({
             Add images
           </Link>
         </div>
+
+        {canBulkEditImages && caseImages?.length ? (
+          <ImageBulkEdit caseId={caseItem.id} images={caseImages.map(({ id, title }) => ({ id, title }))} />
+        ) : null}
 
         {caseImages &&
         caseImages.length > 0 ? (

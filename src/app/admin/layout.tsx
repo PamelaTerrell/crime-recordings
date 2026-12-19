@@ -1,3 +1,5 @@
+import { hasPrivilegedAssurance } from "@/lib/admin-content-access";
+import SwitchAccount from "@/app/_components/switch-account";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
@@ -49,6 +51,10 @@ export default async function AdminLayout({
     redirect("/account");
   }
 
+  if (!await hasPrivilegedAssurance(supabase, user.id)) {
+    redirect("/auth/mfa");
+  }
+
   return (
     <main className="admin-shell">
       <header className="admin-header">
@@ -77,9 +83,6 @@ export default async function AdminLayout({
                 {role === "admin" ? "Administrator" : "Editor"}
               </span>
 
-              {user.email && (
-                <span className="admin-account-email">{user.email}</span>
-              )}
             </div>
 
             <span
@@ -92,11 +95,15 @@ export default async function AdminLayout({
 
         <nav className="admin-nav" aria-label="Administration">
           <Link href="/admin">Dashboard</Link>
+          {role === "admin" && <Link href="/admin/unsolved">Unsolved Cases</Link>}
+          {role === "admin" ? <Link href="/admin/purchases">Case purchases</Link> : null}
           
           <Link href="/admin/cases/new" className="admin-nav-primary">
             + Create Case
           </Link>
           <Link href="/account">My Account</Link>
+          {user.email && <span className="account-navigation-email">{user.email}</span>}
+          <SwitchAccount />
           <Link
             href="/"
             target="_blank"

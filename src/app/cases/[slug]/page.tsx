@@ -1,12 +1,21 @@
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
+import EvidenceDownloadLink from "./evidence-download-link";
+import { publicEvidenceDownload } from "@/lib/evidence-download";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { GetObjectCommand } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { createClient } from "@/lib/supabase/server";
-import { r2BucketName, r2Client } from "@/lib/r2";
+import { loadSensitiveDocumentTitles, publishedCaseIsAvailable } from "@/lib/case-document-access";
+import { loadCaseAccess } from "@/lib/case-access";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import PurchaseControls from "@/app/case-purchases/purchase-controls";
+import { purchaseCheckoutEnabled } from "@/lib/case-purchase";
 import PublicMediaPlayer from "./public-media-player";
+import { caseContinuationLinks, parseCaseIntent, signInHref } from "@/lib/continuation";
 import CaseImageGallery from "./case-image-gallery";
+import CaseDocuments from "./case-documents";
+import AccountNavigation from "@/app/_components/account-navigation";
+import { loadPublishedCaseVisualCounts } from "@/lib/case-image-count";
 
 type PublicCasePageProps = {
   params: Promise<{
@@ -18,8 +27,10 @@ async function getPublishedCase(slug: string) {
   const supabase = await createClient();
 
   const {
-    data: { user },
+    data: { user: sessionUser },
+    error: userError,
   } = await supabase.auth.getUser();
+  const user = userError ? null : sessionUser;
 
   const { data: caseItem, error: caseError } =
     await supabase
@@ -40,7 +51,8 @@ async function getPublishedCase(slug: string) {
           incident_date,
           content_warning,
           case_status,
-          published_at
+          published_at,
+          recording_access_strategy
         `,
       )
       .eq("slug", slug)
@@ -53,7 +65,7 @@ async function getPublishedCase(slug: string) {
     );
   }
 
-  if (!caseItem) {
+  if (!caseItem || !publishedCaseIsAvailable(caseItem)) {
     return null;
   }
 
@@ -87,10 +99,6 @@ async function getPublishedCase(slug: string) {
     );
   }
 
-  const publicRecordingIds = (recordings ?? [])
-    .filter((recording) => recording.access_level === "public")
-    .map((recording) => recording.id);
-
   // The public catalog already limits this list to published recordings
   // belonging to published cases. The thumbnail endpoint independently
   // checks publication status before returning a signed preview URL.
@@ -103,7 +111,7 @@ async function getPublishedCase(slug: string) {
     data: documents,
     error: documentsError,
   } = await supabase
-    .from("case_documents")
+    .from("public_case_document_catalog")
     .select(
       `
         id,
@@ -112,7 +120,6 @@ async function getPublishedCase(slug: string) {
         source_name,
         source_reference,
         document_date,
-        original_filename,
         mime_type,
         file_size_bytes,
         access_level,
@@ -122,8 +129,6 @@ async function getPublishedCase(slug: string) {
       `,
     )
     .eq("case_id", caseItem.id)
-    .eq("is_published", true)
-    .eq("access_level", "public")
     .order("sort_order", {
       ascending: true,
     })
@@ -132,16 +137,40 @@ async function getPublishedCase(slug: string) {
     });
 
   if (documentsError) {
-    throw new Error(
-      `Unable to load case documents: ${documentsError.message}`,
-    );
+    throw new Error("Unable to load case documents.");
   }
+
+  let hasCaseAccess = false;
+  let documentVerificationFailed = Boolean(userError && !isAuthSessionMissingError(userError));
+  if (user) {
+    try {
+      hasCaseAccess = (await loadCaseAccess(supabase, supabaseAdmin, caseItem)).eligible;
+    } catch {
+      documentVerificationFailed = true;
+    }
+  }
+
+  const sensitiveTitles = await loadSensitiveDocumentTitles(supabaseAdmin, caseItem.id, documents ?? [], hasCaseAccess);
+
+  // createClient uses request-time cookies, so this count is fetched again on
+  // each page request rather than being fixed at build time or polled by clients.
+  const visualCounts = await loadPublishedCaseVisualCounts(supabase, caseItem.id);
+  const publishedImageCount = visualCounts?.imageCount ?? null;
+  const publishedExhibitCount = visualCounts?.exhibitCount ?? null;
 
   return {
     caseItem,
+    publishedImageCount,
+    publishedExhibitCount,
     recordings: recordingsWithThumbnails,
-    documents: documents ?? [],
+    documents: (documents ?? []).map((document) => document.is_sensitive === false
+      ? { ...document, title: document.title?.trim() || "Untitled document" }
+      : { ...document, title: sensitiveTitles.get(document.id) ?? "Sensitive document",
+          description: null, source_name: null, source_reference: null }),
     isAuthenticated: Boolean(user),
+    signedInEmail: user?.email,
+    hasCaseAccess,
+    documentVerificationFailed,
   };
 }
 
@@ -249,31 +278,6 @@ function formatDuration(seconds: number | null) {
   ).padStart(2, "0")}`;
 }
 
-function formatFileSize(bytes: number | null) {
-  if (bytes === null) {
-    return null;
-  }
-
-  if (bytes < 1024) {
-    return `${bytes} bytes`;
-  }
-
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`;
-  }
-
-  if (bytes < 1024 * 1024 * 1024) {
-    return `${(bytes / (1024 * 1024)).toFixed(
-      1,
-    )} MB`;
-  }
-
-  return `${(
-    bytes /
-    (1024 * 1024 * 1024)
-  ).toFixed(2)} GB`;
-}
-
 export default async function PublicCasePage({
   params,
 }: PublicCasePageProps) {
@@ -289,7 +293,18 @@ export default async function PublicCasePage({
     recordings,
     documents,
     isAuthenticated,
+    signedInEmail,
+    hasCaseAccess,
+    documentVerificationFailed,
+    publishedImageCount,
+    publishedExhibitCount,
   } = result;
+
+  const caseIntent = parseCaseIntent(caseItem.slug);
+  const signIn = caseIntent ? signInHref({ next: "case", caseIntent }) : "/login";
+  const recordingLinks = caseContinuationLinks(caseItem.slug, "recordings");
+  const photographLinks = caseContinuationLinks(caseItem.slug, "photographs");
+  const documentLinks = caseContinuationLinks(caseItem.slug, "documents");
 
   const publicRecordings = recordings.filter(
     (recording) =>
@@ -312,7 +327,7 @@ export default async function PublicCasePage({
 
   return (
     <main className="min-h-screen bg-[#080b0f] text-[#f4f1e9]">
-      <header className="flex min-h-20 items-center justify-between gap-6 border-b border-white/10 px-5 py-4 md:px-10 lg:px-16">
+      <header className="public-page-header flex min-h-20 items-center justify-between gap-6 border-b border-white/10 px-5 py-4 md:px-10 lg:px-16">
         <Link
           href="/"
           className="font-serif text-2xl font-medium tracking-tight text-[#f4f1e9]"
@@ -320,7 +335,7 @@ export default async function PublicCasePage({
           Crime Recordings
         </Link>
 
-        <nav className="flex items-center gap-5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]">
+        <nav aria-label="Primary navigation" className="public-page-nav flex items-center gap-5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]">
           <Link
             href="/cases"
             className="transition hover:text-[#e1c58f]"
@@ -329,20 +344,10 @@ export default async function PublicCasePage({
           </Link>
 
           {isAuthenticated ? (
-            <>
-              <span className="hidden text-[#8fc6a3] sm:inline">
-                Signed in
-              </span>
-              <Link
-                href="/account"
-                className="transition hover:text-[#e1c58f]"
-              >
-                My Account
-              </Link>
-            </>
+            <AccountNavigation email={signedInEmail} intent={caseIntent ? { next: "case", caseIntent } : undefined} />
           ) : (
             <Link
-              href="/login"
+              href={signIn}
               className="transition hover:text-[#e1c58f]"
             >
               Sign in
@@ -391,7 +396,8 @@ export default async function PublicCasePage({
         </div>
       </section>
 
-      <section className="bg-[#0b0f14] px-5 py-10 md:px-10 md:py-12 lg:px-16 lg:py-14">
+      {purchaseCheckoutEnabled() ? <div className="mx-auto max-w-[1500px] px-5"><PurchaseControls caseId={caseItem.id} signedIn={isAuthenticated} showcase={caseItem.recording_access_strategy === "fully_free"} /></div> : null}
+      <section id="case-recordings" className="scroll-mt-4 bg-[#0b0f14] px-5 py-10 md:px-10 md:py-12 lg:px-16 lg:py-14">
         <div className="mx-auto max-w-[1500px]">
           <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#e1c58f]">
             Recorded evidence
@@ -401,7 +407,7 @@ export default async function PublicCasePage({
             Case recordings
           </h2>
 
-          {memberRecordings.length > 0 ? (
+          {memberRecordings.length > 0 && !hasCaseAccess ? (
             <div className="mt-5 max-w-4xl border-l border-[#c8a66a] pl-5">
               <p className="text-base leading-7 text-[#b8bcc2]">
                 {publicRecordings.length > 0
@@ -415,14 +421,14 @@ export default async function PublicCasePage({
 
               <div className="mt-4 flex flex-wrap gap-4 text-xs font-extrabold uppercase tracking-[0.1em]">
                 <Link
-                  href="/membership"
+                  href={recordingLinks.membership}
                   className="text-[#e1c58f] transition hover:text-[#f4f1e9]"
                 >
                   View membership →
                 </Link>
 
                 <Link
-                  href={isAuthenticated ? "/account" : "/login"}
+                  href={isAuthenticated ? "/account" : recordingLinks.signIn}
                   className="text-[#a8adb5] transition hover:text-[#f4f1e9]"
                 >
                   {isAuthenticated ? "My Account →" : "Member sign in →"}
@@ -516,6 +522,7 @@ export default async function PublicCasePage({
 
                           <div className="mt-6">
                             <PublicMediaPlayer
+                              links={recordingLinks}
                               recordingId={
                                 recording.id
                               }
@@ -525,11 +532,15 @@ export default async function PublicCasePage({
                               mimeType={
                                 recording.mime_type
                               }
+                              hasContentAccess={hasCaseAccess}
                               accessLevel={
                                 recording.access_level
                               }
                               isAuthenticated={isAuthenticated}
                             />
+                            {(hasCaseAccess || (recording.access_level === "public" && publicEvidenceDownload("recording", recording.id))) && (
+                              <EvidenceDownloadLink kind="recording" id={recording.id} />
+                            )}
                           </div>
                         </div>
                       </div>
@@ -546,150 +557,24 @@ export default async function PublicCasePage({
         </div>
       </section>
 
-      <CaseImageGallery caseId={caseItem.id} />
+      <CaseDocuments
+        links={documentLinks}
+        documents={documents}
+        hasCaseAccess={hasCaseAccess}
+        isAuthenticated={isAuthenticated}
+        documentVerificationFailed={documentVerificationFailed}
+        formatDate={formatDate}
+      />
 
-      <section className="border-t border-white/10 bg-[#0b0f14] px-5 py-12 md:px-10 lg:px-16 lg:py-16">
-        <div className="mx-auto max-w-[1500px]">
-          <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#e1c58f]">
-            Case documents
-          </p>
-
-          <h2 className="mt-3 font-serif text-4xl font-medium md:text-5xl">
-            Reports and exhibits
-          </h2>
-
-          <p className="mt-4 max-w-3xl leading-7 text-[#a8adb5]">
-            Public-record reports, presentations, exhibits,
-            and other documentary materials associated with
-            this case.
-          </p>
-
-          {documents.length > 0 ? (
-            <div className="mt-9 grid gap-6">
-              {documents.map(
-                (document, index) => {
-                  const fileSize =
-                    formatFileSize(
-                      document.file_size_bytes,
-                    );
-
-                  return (
-                    <article
-                      key={document.id}
-                      className="grid gap-5 border-t border-white/10 pt-6 md:grid-cols-[70px_minmax(0,1fr)_auto] md:items-start"
-                    >
-                      <div className="font-serif text-3xl text-[#c8a66a]">
-                        {String(index + 1).padStart(
-                          2,
-                          "0",
-                        )}
-                      </div>
-
-                      <div className="min-w-0">
-                        <div className="mb-3 flex flex-wrap gap-2">
-                          <span className="border border-[#c8a66a]/40 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#e1c58f]">
-                            PDF document
-                          </span>
-
-                          <span className="border border-white/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]">
-                            Public
-                          </span>
-
-                          {fileSize ? (
-                            <span className="border border-white/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]">
-                              {fileSize}
-                            </span>
-                          ) : null}
-
-                          {document.document_date ? (
-                            <span className="border border-white/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]">
-                              {formatDate(
-                                document.document_date,
-                              )}
-                            </span>
-                          ) : null}
-
-                          {document.is_sensitive ? (
-                            <span className="border border-red-400/30 bg-red-400/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-red-200">
-                              Sensitive material
-                            </span>
-                          ) : null}
-                        </div>
-
-                        <h3 className="m-0 font-serif text-3xl font-medium text-[#f4f1e9] md:text-4xl">
-                          {document.title}
-                        </h3>
-
-                        {document.description ? (
-                          <p className="mt-4 max-w-3xl leading-7 text-[#b8bcc2]">
-                            {
-                              document.description
-                            }
-                          </p>
-                        ) : null}
-
-                        {(document.source_name ||
-                          document.source_reference) ? (
-                          <div className="mt-4 text-sm leading-6 text-[#8f959e]">
-                            {document.source_name ? (
-                              <p>
-                                <strong className="text-[#c8cbd0]">
-                                  Source:
-                                </strong>{" "}
-                                {
-                                  document.source_name
-                                }
-                              </p>
-                            ) : null}
-
-                            {document.source_reference ? (
-                              <p>
-                                <strong className="text-[#c8cbd0]">
-                                  Reference:
-                                </strong>{" "}
-                                {
-                                  document.source_reference
-                                }
-                              </p>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </div>
-
-                      <div className="md:pt-1">
-                        {isAuthenticated ? (
-                          <a
-                            href={`/api/public/case-documents/${document.id}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex min-h-12 w-full items-center justify-center border border-[#c8a66a] px-5 text-xs font-extrabold uppercase tracking-[0.1em] text-[#e1c58f] transition hover:bg-[#c8a66a] hover:text-[#111318] md:w-auto"
-                          >
-                            View PDF
-                          </a>
-                        ) : (
-                          <Link
-                            href="/login"
-                            className="inline-flex min-h-12 w-full items-center justify-center border border-[#c8a66a] px-5 text-xs font-extrabold uppercase tracking-[0.1em] text-[#e1c58f] transition hover:bg-[#c8a66a] hover:text-[#111318] md:w-auto"
-                          >
-                            Sign in to view PDF
-                          </Link>
-                        )}
-                      </div>
-                    </article>
-                  );
-                },
-              )}
-            </div>
-          ) : (
-            <div className="mt-9 border border-white/10 bg-[#10151b] p-7">
-              <p className="m-0 text-[#a8adb5]">
-                No public documents have been published for
-                this case yet.
-              </p>
-            </div>
-          )}
-        </div>
-      </section>
+      <div id="case-photographs" className="scroll-mt-4">
+        <CaseImageGallery
+          links={photographLinks}
+          key={caseItem.id}
+          caseId={caseItem.id}
+          publishedImageCount={publishedImageCount}
+          publishedExhibitCount={publishedExhibitCount}
+        />
+      </div>
 
       <section
         id="case-overview"

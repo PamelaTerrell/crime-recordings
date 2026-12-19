@@ -1,3 +1,4 @@
+import { readPrivilegedRole } from "@/lib/admin-content-access";
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
@@ -24,11 +25,7 @@ export async function PATCH(
     }
 
     const { data: roleRecord, error: roleError } =
-      await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", user.id)
-        .maybeSingle();
+      await readPrivilegedRole(supabase, user.id);
 
     if (roleError) {
       return NextResponse.json(
@@ -175,11 +172,7 @@ export async function DELETE(
       );
     }
 
-    const { data: roleRecord, error: roleError } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    const { data: roleRecord, error: roleError } = await readPrivilegedRole(supabase, user.id);
 
     if (roleError) {
       return NextResponse.json(
@@ -202,7 +195,7 @@ export async function DELETE(
 
     const { data: caseImage, error: imageError } = await supabase
       .from("case_images")
-      .select("id, case_id, object_key, is_public_teaser")
+      .select("id, case_id, object_key, is_public_teaser, upload_pending, upload_expires_at")
       .eq("id", id)
       .maybeSingle();
 
@@ -218,6 +211,10 @@ export async function DELETE(
         { error: "The case image could not be found." },
         { status: 404 },
       );
+    }
+
+    if (caseImage.upload_pending || (caseImage.upload_expires_at && Date.parse(caseImage.upload_expires_at) > Date.now())) {
+      return NextResponse.json({ error: "Finish the image upload or wait for its upload link to expire before deleting." }, { status: 409 });
     }
 
     if (caseImage.is_public_teaser) {

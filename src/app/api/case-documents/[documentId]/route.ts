@@ -1,3 +1,4 @@
+import { readPrivilegedRole } from "@/lib/admin-content-access";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -13,6 +14,7 @@ type UpdateDocumentBody = {
   accessLevel?: unknown;
   isPublished?: unknown;
   isSensitive?: unknown;
+  isPhotographicExhibit?: unknown;
   sortOrder?: unknown;
 };
 
@@ -70,11 +72,7 @@ export async function PATCH(
     }
 
     const { data: roleRecord, error: roleError } =
-      await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", user.id)
-        .maybeSingle();
+      await readPrivilegedRole(supabase, user.id);
 
     if (roleError) {
       return NextResponse.json(
@@ -145,6 +143,10 @@ export async function PATCH(
       typeof body.isSensitive === "boolean"
         ? body.isSensitive
         : null;
+
+    if (body.isPhotographicExhibit !== undefined && typeof body.isPhotographicExhibit !== "boolean") {
+      return NextResponse.json({ error: "The photographic exhibit setting must be true or false." }, { status: 400 });
+    }
 
     const sortOrder =
       typeof body.sortOrder === "number" &&
@@ -310,7 +312,7 @@ export async function PATCH(
       error: existingDocumentError,
     } = await supabase
       .from("case_documents")
-      .select("id, case_id")
+      .select("id, case_id, mime_type")
       .eq("id", documentId)
       .eq("case_id", caseId)
       .maybeSingle();
@@ -338,6 +340,10 @@ export async function PATCH(
       );
     }
 
+    if (body.isPhotographicExhibit === true && existingDocument.mime_type !== "application/pdf") {
+      return NextResponse.json({ error: "Only PDF documents can be photographic exhibits." }, { status: 400 });
+    }
+
     const {
       data: updatedDocument,
       error: updateError,
@@ -352,6 +358,7 @@ export async function PATCH(
         access_level: body.accessLevel,
         is_published: isPublished,
         is_sensitive: isSensitive,
+        ...(typeof body.isPhotographicExhibit === "boolean" ? { is_photographic_exhibit: body.isPhotographicExhibit } : {}),
         sort_order: sortOrder,
       })
       .eq("id", documentId)

@@ -1,7 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import SwitchAccount from "@/app/_components/switch-account";
 import { signOut } from "@/app/login/actions";
+import { documentSubscriptionEligibility } from "@/lib/case-document-access";
 import { createClient } from "@/lib/supabase/server";
 import ManageMembershipButton from "./manage-membership-button";
 
@@ -9,10 +11,10 @@ export const metadata = {
   title: "My Account",
 };
 
-function formatMembershipStatus(status: string | null | undefined) {
-  if (!status) {
-    return "No subscription yet";
-  }
+function formatMembershipStatus(status: string | undefined, activeMembership: boolean) {
+  if (activeMembership) return "Active";
+  if (!status) return "Free account · No active membership";
+  if (status === "active" || status === "trialing") return "No active membership";
 
   return status
     .split("_")
@@ -41,7 +43,10 @@ function formatDate(value: string | null | undefined) {
   }).format(date);
 }
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const switchFailed = (await searchParams).switch === "failed";
   const supabase = await createClient();
 
   const {
@@ -49,13 +54,13 @@ export default async function AccountPage() {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login");
+    redirect("/login?next=/account");
   }
 
   const [
     { data: profile },
     { data: role },
-    { data: subscription },
+    { data: subscription, error: subscriptionError },
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -87,9 +92,10 @@ export default async function AccountPage() {
       .maybeSingle(),
   ]);
 
-  const membershipStatus = formatMembershipStatus(
-    subscription?.status,
-  );
+  const activeMembership = !subscriptionError && documentSubscriptionEligibility(subscription).eligible;
+  const membershipStatus = subscriptionError
+    ? "Verification unavailable"
+    : formatMembershipStatus(subscription?.status, activeMembership);
 
   const periodEnd = formatDate(
     subscription?.current_period_end,
@@ -112,7 +118,7 @@ export default async function AccountPage() {
           />
         </Link>
 
-        <p className="auth-eyebrow">Member account</p>
+        <p className="auth-eyebrow">My account</p>
 
         <h1>
           Welcome
@@ -124,16 +130,18 @@ export default async function AccountPage() {
 
         <div className="account-details">
           <div>
-            <span>Email</span>
+            <span>Signed-in email</span>
             <strong>
               {user.email ?? "Not available"}
             </strong>
           </div>
 
-          <div>
-            <span>Account role</span>
-            <strong>{role?.role ?? "member"}</strong>
-          </div>
+          {(role?.role === "admin" || role?.role === "editor") && (
+            <div>
+              <span>Account role</span>
+              <strong>{role.role}</strong>
+            </div>
+          )}
 
           <div>
             <span>Membership</span>
@@ -153,7 +161,12 @@ export default async function AccountPage() {
           ) : null}
         </div>
 
-        {canManageMembership ? (
+        {subscriptionError ? (
+          <p role="status" className="mt-6 text-sm leading-6 text-[#e1c58f]">
+            We couldn’t verify your membership status. Please refresh this page or{" "}
+            <Link href="/about#contact" className="underline! underline-offset-4">contact support</Link>.
+          </p>
+        ) : canManageMembership ? (
           <section className="mt-10 border border-white/10 bg-[#10151b] p-7 text-left md:p-9">
             <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#e1c58f]">
               Billing and membership
@@ -173,6 +186,10 @@ export default async function AccountPage() {
               <ManageMembershipButton />
             </div>
           </section>
+        ) : activeMembership ? (
+          <Link href="/cases" className="mt-7 inline-flex min-h-14 items-center text-[#e1c58f]! underline! underline-offset-4">
+            Explore the Case Archive
+          </Link>
         ) : (
           <section className="mt-10 border border-white/10 bg-[#10151b] p-7 text-left md:p-9">
             <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#e1c58f]">
@@ -180,30 +197,35 @@ export default async function AccountPage() {
             </p>
 
             <h2 className="mt-4 font-serif text-3xl font-medium text-[#f4f1e9] md:text-4xl">
-              Unlock the complete archive
+              Explore the members-only archive
             </h2>
 
             <p className="mt-5 max-w-2xl leading-8 text-[#a8adb5]">
-              Join for $2.99 per month to access
-              members-only audio, video, interviews,
-              interrogations, and extended case recordings.
+              Join for $2.99 per month to access members-only recordings,
+              photographs, and documents across the archive.
             </p>
 
             <Link
               href="/membership"
-              className="mt-7 inline-flex min-h-14 items-center justify-center border border-[#c8a66a] bg-[#c8a66a] px-7 text-xs font-extrabold uppercase tracking-[0.1em] text-[#111318] transition hover:bg-[#e1c58f]"
+              className="mt-7 inline-flex min-h-14 items-center justify-center border border-[#c8a66a] bg-[#c8a66a] px-7 text-xs font-extrabold uppercase tracking-[0.1em] text-[#111318]! transition hover:bg-[#e1c58f]"
             >
               Become a member
             </Link>
           </section>
         )}
 
-        <p className="account-note">
-          The complete member archive and listening dashboard
-          will appear here as Crime Recordings develops.
-        </p>
+        {switchFailed && (
+          <p className="form-message form-error" role="alert">
+            We couldn’t end this session. Please try switching accounts again.
+          </p>
+        )}
 
         <div className="account-actions">
+          <SwitchAccount />
+          {role?.role === "researcher" && (
+            <Link href="/auth/mfa" className="admin-primary-link">Verify staff access</Link>
+          )}
+
           {(role?.role === "admin" ||
             role?.role === "editor") && (
             <Link

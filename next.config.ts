@@ -67,6 +67,10 @@ const sensitiveRouteCacheHeaders = [
   "/login/:path*",
   "/auth/:path*",
   "/account/:path*",
+  "/membership/:path*",
+  "/api/stripe/create-checkout-session",
+  "/case-purchases/:path*",
+  "/api/case-purchases/:path*",
   "/admin/:path*",
 ].map((source) => ({
   source,
@@ -116,6 +120,10 @@ const nextConfig: NextConfig = {
         headers: globalHeaders,
       },
       ...sensitiveRouteCacheHeaders,
+      ...["/auth/:path*", "/membership/success/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      })),
     ];
   },
 

@@ -1,89 +1,10 @@
+import { publicEvidenceDownload } from "@/lib/evidence-download";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-const MEMBER_ACCESS_STATUSES = new Set([
-  "trialing",
-  "active",
-]);
-
-function subscriptionHasAccess(
-  status: string,
-  currentPeriodEnd: string | null,
-) {
-  if (!MEMBER_ACCESS_STATUSES.has(status)) {
-    return false;
-  }
-
-  if (!currentPeriodEnd) {
-    return true;
-  }
-
-  const periodEnd = new Date(currentPeriodEnd);
-
-  if (Number.isNaN(periodEnd.getTime())) {
-    return false;
-  }
-
-  return periodEnd.getTime() > Date.now();
-}
-
-async function getMembershipStatus() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user) {
-    return {
-      signedIn: false,
-      hasMemberAccess: false,
-    };
-  }
-
-  const {
-    data: subscription,
-    error: subscriptionError,
-  } = await supabase
-    .from("subscriptions")
-    .select(
-      `
-        status,
-        current_period_end
-      `,
-    )
-    .eq("user_id", user.id)
-    .in("status", ["trialing", "active"])
-    .order("current_period_end", {
-      ascending: false,
-      nullsFirst: false,
-    })
-    .limit(1)
-    .maybeSingle();
-
-  if (subscriptionError) {
-    console.error(
-      "Unable to verify image-gallery membership:",
-      subscriptionError,
-    );
-
-    throw new Error(
-      "Your membership status could not be verified.",
-    );
-  }
-
-  return {
-    signedIn: true,
-    hasMemberAccess:
-      subscription !== null &&
-      subscriptionHasAccess(
-        subscription.status,
-        subscription.current_period_end,
-      ),
-  };
-}
+import { loadCaseAccess, publicCaseMedia } from "@/lib/case-access";
+import { loadSensitiveDocumentTitles, publishedCaseIsAvailable } from "@/lib/case-document-access";
 
 export async function POST(request: Request) {
   try {
@@ -97,35 +18,36 @@ export async function POST(request: Request) {
     if (!caseId) {
       return NextResponse.json(
         { error: "A case ID is required." },
-        { status: 400 },
+        { status: 400, headers: { "Cache-Control": "private, no-store" } },
       );
     }
 
     const { data: caseRecord, error: caseError } =
       await supabaseAdmin
         .from("cases")
-        .select("id, case_status")
+        .select("id, case_status, published_at, recording_access_strategy")
         .eq("id", caseId)
         .maybeSingle();
 
     if (caseError) {
       return NextResponse.json(
-        { error: caseError.message },
-        { status: 500 },
+        { error: "The case images could not be loaded." },
+        { status: 500, headers: { "Cache-Control": "private, no-store" } },
       );
     }
 
     if (
       !caseRecord ||
-      caseRecord.case_status !== "published"
+      !publishedCaseIsAvailable(caseRecord)
     ) {
       return NextResponse.json(
         { error: "The case could not be found." },
-        { status: 404 },
+        { status: 404, headers: { "Cache-Control": "private, no-store" } },
       );
     }
 
-    const membership = await getMembershipStatus();
+    const session = await createClient();
+    const membership = await loadCaseAccess(session, supabaseAdmin, caseRecord);
 
     const { data: images, error: imagesError } =
       await supabaseAdmin
@@ -156,8 +78,8 @@ export async function POST(request: Request) {
 
     if (imagesError) {
       return NextResponse.json(
-        { error: imagesError.message },
-        { status: 500 },
+        { error: "The case images could not be loaded." },
+        { status: 500, headers: { "Cache-Control": "private, no-store" } },
       );
     }
 
@@ -165,38 +87,57 @@ export async function POST(request: Request) {
 
     const visibleImages = publishedImages.filter(
       (image) =>
-        image.access_level === "public" ||
-        (image.access_level === "member" &&
-          membership.hasMemberAccess),
+        publicCaseMedia(caseRecord, "image", image.access_level) ||
+        (image.access_level === "member" && membership.eligible),
     );
 
     const restrictedImageCount =
       publishedImages.filter(
         (image) =>
-          image.access_level === "member" &&
-          !membership.hasMemberAccess,
+          !publicCaseMedia(caseRecord, "image", image.access_level) &&
+          !membership.eligible,
       ).length;
 
+    const { data: exhibitRows, error: exhibitError } = await session
+      .from("public_case_photographic_exhibit_catalog")
+      .select("id,case_id,title,description,is_sensitive,access_level")
+      .eq("case_id", caseId).order("sort_order", { ascending: true }).order("created_at", { ascending: true });
+    if (exhibitError) return NextResponse.json({ error: "The visual collection could not be loaded." }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
+    // The existing document endpoint independently reauthorizes every PDF open.
+    // Use its case-level PDF policy, not the stored document access label.
+    const canReadExhibits = caseRecord.recording_access_strategy === "fully_free" || membership.eligible;
+    const publishedExhibits = (exhibitRows ?? []).filter(row => row.case_id === caseId);
+    const sensitiveTitles = await loadSensitiveDocumentTitles(supabaseAdmin, caseId, publishedExhibits, membership.eligible);
+    const photographicExhibits = canReadExhibits ? publishedExhibits.map(row => ({
+      id: row.id,
+      title: row.is_sensitive === false
+        ? row.title?.trim() || "Untitled document"
+        : sensitiveTitles.get(row.id) ?? "Sensitive document",
+      description: row.is_sensitive === false ? row.description : null,
+      ...((membership.eligible || (caseRecord.recording_access_strategy === "fully_free" && row.is_sensitive === false && publicEvidenceDownload("document", row.id))) && { canDownload: true }),
+    })) : [];
+
     return NextResponse.json({
-      images: visibleImages,
+      images: visibleImages.map(image =>
+        membership.eligible || (image.is_disturbing === false && publicCaseMedia(caseRecord, "image", image.access_level) && publicEvidenceDownload("image", image.id))
+          ? { ...image, canDownload: true }
+          : image
+      ),
+      photographicExhibits,
+      restrictedExhibitCount: canReadExhibits ? 0 : publishedExhibits.length,
       signedIn: membership.signedIn,
-      hasMemberAccess: membership.hasMemberAccess,
+      hasMemberAccess: membership.source === "subscription",
+      hasCaseAccess: membership.eligible,
       restrictedImageCount,
-    });
-  } catch (error) {
-    console.error(
-      "Unable to load published case images:",
-      error,
-    );
+    }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
 
     return NextResponse.json(
       {
         error:
-          error instanceof Error
-            ? error.message
-            : "The case images could not be loaded.",
+          "The case images could not be loaded.",
       },
-      { status: 500 },
+      { status: 500, headers: { "Cache-Control": "private, no-store" } },
     );
   }
 }

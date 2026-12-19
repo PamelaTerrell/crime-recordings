@@ -1,10 +1,20 @@
+
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import HomepageFeaturedVideo from "./homepage-featured-video";
+import SiteHeader from "./_components/site-header";
+import SiteFooter from "./_components/site-footer";
 
 const siteUrl = "https://www.crimerecordings.com";
+
+const homepagePreview = {
+  recordingId: "f69c264d-2685-40c8-be15-ebc430232175",
+  caseId: "8b0aebd0-f1e5-4986-807b-5a2397fce57b",
+  // The first frame inside the 00:51 boundary is stamped 51.058s.
+  start: 51.059,
+  end: 61,
+};
 
 export const metadata: Metadata = {
   title: "Crime Recordings | True Crime Public Records Archive",
@@ -85,18 +95,14 @@ async function getHomepageFeaturedVideo() {
         `
           id,
           case_id,
-          title,
-          mime_type,
-          access_level,
-          is_published,
-          is_featured
+          title
         `,
       )
+      .eq("id", homepagePreview.recordingId)
+      .eq("case_id", homepagePreview.caseId)
       .eq("is_published", true)
-      .eq("is_featured", true)
       .eq("access_level", "public")
       .like("mime_type", "video/%")
-      .limit(1)
       .maybeSingle();
 
   if (recordingError || !recording) {
@@ -180,47 +186,28 @@ export default async function Home() {
 
   return (
     <main>
-      <header className="site-header">
-        <Link
-          href="/"
-          className="font-serif text-4xl font-medium tracking-[-0.03em] text-[#f4f1e9]"
-          aria-label="Crime Recordings home"
-        >
-          Crime Recordings
-        </Link>
+      <SiteHeader user={user} />
 
-        <nav
-          className="site-nav"
-          aria-label="Primary navigation"
-        >
-          <Link href="/cases">
-            The Archive
+      {/* Prominent archive shortcut for desktop and mobile */}
+      <nav
+        aria-label="Quick access to the case archive"
+        className="border-b border-[#c8a66a]/25 bg-[#15191e] px-5 py-3 text-[#f4f1e9] md:px-10 lg:px-16"
+      >
+        <div className="mx-auto flex max-w-[1600px] flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
+          <p className="m-0 text-center text-sm font-medium text-[#d5d0c6] sm:text-left">
+            Explore real cases, original recordings, and public records.
+          </p>
+
+          <Link
+            href="/cases"
+            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-3 border border-[#c8a66a] bg-[#c8a66a] px-6 text-xs font-extrabold uppercase tracking-[0.1em] text-[#111318] transition hover:bg-[#e1c58f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e1c58f]"
+            style={{ color: "#111318" }}
+          >
+            Explore the Archive
+            <span aria-hidden="true">→</span>
           </Link>
-
-          <a href="#updates">
-            Updates
-          </a>
-
-          <Link href="/membership">
-            Join for $2.99
-          </Link>
-
-          {isSignedIn ? (
-            <>
-              <span className="text-[#8fc6a3]">
-                Signed in
-              </span>
-              <Link href="/account">
-                My Account
-              </Link>
-            </>
-          ) : (
-            <Link href="/login">
-              Sign in
-            </Link>
-          )}
-        </nav>
-      </header>
+        </div>
+      </nav>
 
       {featuredRecording && featuredCase ? (
         <section
@@ -229,9 +216,22 @@ export default async function Home() {
         >
           <HomepageFeaturedVideo
             recordingId={featuredRecording.id}
+            start={homepagePreview.start}
+            end={homepagePreview.end}
             title={featuredRecording.title}
             caseHref={`/cases/${featuredCase.slug}`}
           />
+
+          <div className="flex justify-center px-5 py-8 md:px-10 md:py-10 lg:px-16">
+            <Link
+              href="/cases"
+              className="inline-flex min-h-12 w-full max-w-sm items-center justify-center gap-3 border border-[#c8a66a] px-8 py-3 text-xs font-extrabold uppercase tracking-[0.1em] transition duration-200 hover:border-[#e1c58f] hover:bg-[#c8a66a]/10 hover:shadow-[0_0_24px_rgba(200,166,106,0.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f] sm:w-auto"
+              style={{ color: "#e1c58f" }}
+            >
+              Explore More Cases
+              <span aria-hidden="true">→</span>
+            </Link>
+          </div>
 
           <div className="mx-auto max-w-[1600px]">
             <div className="px-5 pb-10 md:px-10 lg:px-16">
@@ -261,6 +261,18 @@ export default async function Home() {
                 material so viewers can examine documented
                 criminal cases beyond headlines, summaries,
                 and commentary.
+              </p>
+
+              <p className="mt-4 max-w-4xl text-base leading-7 text-[#b8bcc2]">
+                Browse selected public records without signing in. Creating
+                an account is free. An optional $2.99 monthly membership
+                unlocks members-only archive material.{" "}
+                <Link
+                  href="/privacy#google-sign-in"
+                  className="text-[#e1c58f] underline underline-offset-4"
+                >
+                  Account privacy
+                </Link>
               </p>
             </div>
 
@@ -401,14 +413,12 @@ export default async function Home() {
                 <dt>Source</dt>
                 <dd>Official public record</dd>
               </div>
-
               <div>
                 <dt>Formats</dt>
                 <dd>
                   Audio, video, images, and documents
                 </dd>
               </div>
-
               <div>
                 <dt>Status</dt>
 
@@ -627,65 +637,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <footer className="site-footer">
-        <div className="footer-brand">
-          <Image
-            src="/crime-recordings-logo.png"
-            alt="Crime Recordings public-record true-crime archive"
-            width={240}
-            height={160}
-            className="footer-logo"
-          />
-
-          <p>
-            Crime Recordings · Real cases. Original
-            recordings.
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-4 text-sm">
-          <nav
-            className="flex flex-wrap gap-x-6 gap-y-3"
-            aria-label="Footer navigation"
-          >
-            <Link href="/">
-              Crime Recordings
-            </Link>
-
-            <Link href="/cases">
-              Case Archive
-            </Link>
-
-            <Link href="/membership">
-              Membership
-            </Link>
-
-            <Link href={isSignedIn ? "/account" : "/login"}>
-              {isSignedIn ? "My Account" : "Sign in"}
-            </Link>
-
-            <Link href="/privacy">
-              Privacy
-            </Link>
-
-            <Link href="/terms">
-              Terms
-            </Link>
-          </nav>
-
-          <div className="flex flex-col gap-2">
-            <p>
-              © {new Date().getFullYear()} Crime Recordings
-              {" "}— A Stabile USA Project
-            </p>
-
-            <p>
-              CrimeRecordings.com documents original
-              public-record material from criminal cases.
-            </p>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter isSignedIn={isSignedIn} />
     </main>
   );
 }

@@ -2,19 +2,10 @@ import Stripe from "stripe";
 import { NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { casePurchaseService } from "@/lib/case-purchase";
+import { stripeObjectId, syncSubscription } from "@/lib/subscription-sync";
 
 export const runtime = "nodejs";
-
-const SUPPORTED_STATUSES = new Set([
-  "incomplete",
-  "incomplete_expired",
-  "trialing",
-  "active",
-  "past_due",
-  "canceled",
-  "unpaid",
-  "paused",
-]);
 
 type CheckoutAttemptStatus =
   | "creating"
@@ -28,95 +19,6 @@ type CheckoutAttempt = {
   stripe_checkout_session_id: string | null;
   status: CheckoutAttemptStatus;
 };
-
-function unixTimestampToIso(
-  timestamp: number | null | undefined,
-) {
-  if (!timestamp) {
-    return null;
-  }
-
-  return new Date(timestamp * 1000).toISOString();
-}
-
-function getStripeId(
-  value: string | { id: string } | null,
-) {
-  if (!value) {
-    return null;
-  }
-
-  return typeof value === "string" ? value : value.id;
-}
-
-async function syncSubscription(
-  subscription: Stripe.Subscription,
-  fallbackUserId?: string | null,
-) {
-  const userId =
-    subscription.metadata.user_id ||
-    fallbackUserId ||
-    null;
-
-  if (!userId) {
-    throw new Error(
-      `Subscription ${subscription.id} is missing its Supabase user ID.`,
-    );
-  }
-
-  if (!SUPPORTED_STATUSES.has(subscription.status)) {
-    throw new Error(
-      `Unsupported Stripe subscription status: ${subscription.status}`,
-    );
-  }
-
-  /*
-   * Newer Stripe API versions store billing-period dates
-   * on each subscription item rather than at the top level.
-   */
-  const primaryItem = subscription.items.data[0];
-
-  const currentPeriodStart =
-    primaryItem?.current_period_start ?? null;
-
-  const currentPeriodEnd =
-    primaryItem?.current_period_end ?? null;
-
-  const stripePriceId =
-    primaryItem?.price?.id ?? null;
-
-  const stripeCustomerId = getStripeId(
-    subscription.customer,
-  );
-
-  const { error } = await supabaseAdmin
-    .from("subscriptions")
-    .upsert(
-      {
-        user_id: userId,
-        stripe_customer_id: stripeCustomerId,
-        stripe_subscription_id: subscription.id,
-        stripe_price_id: stripePriceId,
-        status: subscription.status,
-        current_period_start:
-          unixTimestampToIso(currentPeriodStart),
-        current_period_end:
-          unixTimestampToIso(currentPeriodEnd),
-        cancel_at_period_end:
-          subscription.cancel_at_period_end,
-        updated_at: new Date().toISOString(),
-      },
-      {
-        onConflict: "stripe_subscription_id",
-      },
-    );
-
-  if (error) {
-    throw new Error(
-      `Unable to save subscription: ${error.message}`,
-    );
-  }
-}
 
 async function loadCheckoutAttempt(
   attemptId: string,
@@ -295,16 +197,25 @@ export async function POST(request: Request) {
       signature,
       webhookSecret,
     );
-  } catch (error) {
-    console.error(
-      "Stripe webhook signature verification failed:",
-      error,
-    );
+  } catch {
+    // Never log untrusted webhook payloads or signature diagnostics.
+    console.error("Stripe webhook signature verification failed.");
 
     return NextResponse.json(
       { error: "Invalid Stripe signature." },
       { status: 400 },
     );
+  }
+
+  // The raw-body signature above authenticates all purchase Event facts. Case
+  // failures return a generic retryable response. Handled case payments exit here.
+  try {
+    if (await casePurchaseService(stripe, supabaseAdmin).processEvent(event)) {
+      return NextResponse.json({ received: true }, { headers: { "Cache-Control": "private, no-store" } });
+    }
+  } catch {
+    return NextResponse.json({ error: "Case payment processing requires retry or review." },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } });
   }
 
   try {
@@ -320,27 +231,23 @@ export async function POST(request: Request) {
           break;
         }
 
-        const subscriptionId = getStripeId(
-          session.subscription,
-        );
-
-        if (!subscriptionId) {
-          throw new Error(
-            "Checkout completed without a subscription ID.",
-          );
+        const subscriptionId = stripeObjectId(session.subscription);
+        const referenceUserId = session.client_reference_id;
+        const metadataUserId = session.metadata?.user_id;
+        if (
+          !subscriptionId || session.status !== "complete" || session.livemode !== event.livemode ||
+          (referenceUserId && metadataUserId && referenceUserId !== metadataUserId)
+        ) {
+          throw new Error("Checkout Session has an inconsistent subscription binding.");
         }
 
-        const subscription =
-          await stripe.subscriptions.retrieve(
-            subscriptionId,
-          );
-
-        await syncSubscription(
-          subscription,
-          session.client_reference_id ??
-            session.metadata?.user_id ??
-            null,
-        );
+        await syncSubscription(stripe, supabaseAdmin, {
+          id: subscriptionId,
+          userId: referenceUserId || metadataUserId,
+          customerId: stripeObjectId(session.customer),
+          livemode: event.livemode,
+          checkout: true,
+        });
 
         await reconcileCheckoutAttempt(
           session,
@@ -354,10 +261,9 @@ export async function POST(request: Request) {
         const session =
           event.data.object as Stripe.Checkout.Session;
 
-        await reconcileCheckoutAttempt(
-          session,
-          "expired",
-        );
+        if (session.mode === "subscription") {
+          await reconcileCheckoutAttempt(session, "expired");
+        }
 
         break;
       }
@@ -370,7 +276,12 @@ export async function POST(request: Request) {
         const subscription =
           event.data.object as Stripe.Subscription;
 
-        await syncSubscription(subscription);
+        await syncSubscription(stripe, supabaseAdmin, {
+          id: subscription.id,
+          userId: subscription.metadata.user_id,
+          customerId: stripeObjectId(subscription.customer),
+          livemode: event.livemode,
+        });
         break;
       }
 
@@ -383,17 +294,12 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error(
-      `Unable to process Stripe event ${event.type}:`,
+      `Unable to process Stripe event ${event.id} (${event.type}):`,
       error,
     );
 
     return NextResponse.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Webhook processing failed.",
-      },
+      { error: "Webhook processing failed." },
       { status: 500 },
     );
   }

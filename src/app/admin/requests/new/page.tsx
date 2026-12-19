@@ -1,3 +1,4 @@
+import { readPrivilegedRole } from "@/lib/admin-content-access";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -9,6 +10,11 @@ export default function NewRequestPage() {
     "use server";
 
     const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) redirect("/login");
+    const { data } = await readPrivilegedRole(supabase, user.id);
+    if (data?.role !== "admin" && data?.role !== "editor") redirect("/account");
+
 
     const submittedAt = String(
       formData.get("submitted_at") ?? "",

@@ -1,13 +1,62 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies } from "next/headers";
+import { clearCheckoutIntent, clearCheckoutReceipt } from "@/lib/checkout-continuation";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { continuationFieldsFor, parseContinuation, resolveContinuation, siteOrigin } from "@/lib/continuation";
+
+import {
+  googleCallbackPath, googleContinuationCookie, googleContinuationValue, googleCookieOptions,
+  googleReturnUrl, googleSignInEnabled,
+} from "@/lib/google-sign-in";
 
 export type LoginState = {
   error?: string;
   success?: string;
 };
+
+function continuationFromForm(formData: FormData) {
+  const query = new URLSearchParams();
+  for (const [key, value] of formData) {
+    if (key === "email" || key.startsWith("$ACTION_")) continue;
+    query.append(key, typeof value === "string" ? value : "");
+  }
+  return parseContinuation(query);
+}
+
+export async function startGoogleSignIn(_previousState: LoginState, formData: FormData): Promise<LoginState> {
+  const unavailable = { error: "Google sign-in is unavailable. Try again or continue with email." };
+  if (!googleSignInEnabled()) return unavailable;
+
+  let authorizeUrl: string;
+  try {
+    const supabase = await createClient({ secureOAuthVerifier: true });
+    const continuation = await resolveContinuation(supabase, continuationFromForm(formData));
+    const callback = googleReturnUrl(googleCallbackPath);
+    callback.hash = "";
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: callback.href,
+        scopes: "openid",
+        skipBrowserRedirect: true,
+        queryParams: { prompt: "select_account" },
+      },
+    });
+    if (error || !data.url) return unavailable;
+    authorizeUrl = data.url;
+
+    const store = await cookies();
+    store.set(googleContinuationCookie, googleContinuationValue(continuation), {
+      ...googleCookieOptions, maxAge: 600,
+    });
+  } catch {
+    return unavailable;
+  }
+
+  redirect(authorizeUrl);
+}
 
 export async function requestMagicLink(
   _previousState: LoginState,
@@ -31,34 +80,24 @@ export async function requestMagicLink(
     };
   }
 
-  const nextValue = formData.get("next");
-  const requestedNext =
-    typeof nextValue === "string" ? nextValue : "";
-
-  // Only allow the membership continuation destination.
-  const next =
-    requestedNext === "/membership"
-      ? "/membership"
-      : "/cases";
-
-  const requestHeaders = await headers();
-  const origin =
-    requestHeaders.get("origin") ??
-    process.env.NEXT_PUBLIC_SITE_URL ??
-    "http://localhost:3000";
-
   const supabase = await createClient();
+  const continuation = await resolveContinuation(supabase, continuationFromForm(formData));
+  const confirmationUrl = new URL("/auth/confirm", siteOrigin());
+  confirmationUrl.search = continuationFieldsFor(continuation).toString();
+
+  const store = await cookies();
+  store.set(googleContinuationCookie, "", { ...googleCookieOptions, maxAge: 0 });
 
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: {
-      emailRedirectTo: `${origin}/auth/confirm?next=${encodeURIComponent(next)}`,
+      emailRedirectTo: confirmationUrl.href,
       shouldCreateUser: true,
     },
   });
 
   if (error) {
-    console.error("Magic-link request failed:", error.message);
+    console.error("Magic-link request failed.");
 
     return {
       error:
@@ -76,6 +115,9 @@ export async function signOut() {
   const supabase = await createClient();
 
   await supabase.auth.signOut();
+  const store = await cookies();
+  clearCheckoutIntent(store);
+  clearCheckoutReceipt(store);
 
   redirect("/");
 }

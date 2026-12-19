@@ -17,7 +17,7 @@ const SUPPORT_EMAIL = "support@crimerecordings.com";
 export default function TermsPage() {
   return (
     <main className="min-h-screen bg-[#080b0f] text-[#f4f1e9]">
-      <header className="flex min-h-24 items-center justify-between gap-6 border-b border-white/10 px-5 py-5 md:px-10 lg:px-16">
+      <header className="flex min-h-24 flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-white/10 px-5 py-5 md:px-10 lg:px-16">
         <Link href="/" aria-label="Crime Recordings home">
           <Image
             src="/crime-recordings-logo.png"
@@ -30,7 +30,7 @@ export default function TermsPage() {
         </Link>
 
         <nav
-          className="flex flex-wrap items-center justify-end gap-x-5 gap-y-3 text-xs font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]"
+          className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3 text-xs font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]"
           aria-label="Terms page navigation"
         >
           <Link
@@ -62,7 +62,7 @@ export default function TermsPage() {
             Website and membership agreement
           </p>
 
-          <h1 className="m-0 max-w-5xl font-serif text-[clamp(4rem,10vw,9rem)] font-medium leading-[0.88] tracking-[-0.055em]">
+          <h1 className="m-0 max-w-5xl font-serif text-[clamp(3rem,10vw,9rem)] font-medium leading-[0.88] tracking-[-0.055em]">
             Terms of Service
           </h1>
 
@@ -113,7 +113,7 @@ export default function TermsPage() {
             </nav>
           </aside>
 
-          <article className="max-w-4xl space-y-16">
+          <article className="min-w-0 max-w-4xl space-y-16 [overflow-wrap:anywhere]">
             <section id="acceptance">
               <SectionHeading
                 number="01"
@@ -314,13 +314,18 @@ export default function TermsPage() {
                 Subject to these terms, Crime Recordings grants you
                 a limited, personal, revocable, nonexclusive, and
                 nontransferable right to access the website and
-                stream content made available to you.
+                stream content made available to you. Where a Download
+                control is provided for evidence you are authorized to
+                access, you may download and keep that file for personal,
+                lawful use under these terms.
               </PolicyText>
 
               <PolicyText>
-                Membership provides access, not ownership. No
-                intellectual-property rights are transferred to
-                you.
+                A membership or case purchase grants access under
+                these terms. Neither transfers copyright, ownership
+                of the underlying records, or redistribution rights.
+                A case purchase includes future eligible additions to
+                that case.
               </PolicyText>
             </section>
 

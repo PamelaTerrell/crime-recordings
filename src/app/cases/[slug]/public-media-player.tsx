@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useState } from "react";
 
 type PublicMediaPlayerProps = {
+  links: { signIn: string; membership: string };
   recordingId: string;
   title: string;
   mimeType: string | null;
   accessLevel: string;
   isAuthenticated?: boolean;
+  hasContentAccess?: boolean;
   featured?: boolean;
 };
 
@@ -36,11 +38,13 @@ async function readJsonResponse(response: Response) {
 }
 
 export default function PublicMediaPlayer({
+  links,
   recordingId,
   title,
   mimeType,
   accessLevel,
   isAuthenticated = false,
+  hasContentAccess = false,
   featured = false,
 }: PublicMediaPlayerProps) {
   const [playbackUrl, setPlaybackUrl] = useState("");
@@ -55,7 +59,7 @@ export default function PublicMediaPlayer({
     mimeType?.startsWith("video/") ?? false;
 
   const isMemberOnly =
-    accessLevel === "member";
+    accessLevel === "member" && !hasContentAccess;
 
   async function loadPlayer() {
     setPending(true);
@@ -116,8 +120,8 @@ export default function PublicMediaPlayer({
           src={playbackUrl}
           className={
             featured
-              ? "max-h-[85vh] min-h-[55vh] w-full bg-black object-contain"
-              : "max-h-[75vh] w-full border border-white/10 bg-black"
+              ? "public-video public-video-featured"
+              : "public-video border border-white/10"
           }
         >
           Your browser does not support video playback.
@@ -126,12 +130,12 @@ export default function PublicMediaPlayer({
     }
 
     return (
-      <div className="border border-white/10 bg-[#10151b] p-4">
+      <div className="border border-white/10 bg-[#10151b] p-2 sm:p-4">
         <audio
           controls
           preload="metadata"
           src={playbackUrl}
-          className="w-full"
+          className="block w-full min-w-0 max-w-full"
         >
           Your browser does not support audio playback.
         </audio>
@@ -147,13 +151,13 @@ export default function PublicMediaPlayer({
         </p>
         <div className="flex flex-wrap items-center gap-4">
           <Link
-            href="/membership"
+            href={links.membership}
             className="inline-flex min-h-12 items-center justify-center border border-[#c8a66a] bg-[#c8a66a] px-6 text-xs font-extrabold uppercase tracking-[0.1em] text-[#111318] transition hover:bg-[#e1c58f]"
           >
             Unlock recording
           </Link>
           <Link
-            href="/login"
+            href={links.signIn}
             className="text-xs font-extrabold uppercase tracking-[0.1em] text-[#a8adb5] transition hover:text-[#e1c58f]"
           >
             Already a member? Sign in →
@@ -202,7 +206,7 @@ export default function PublicMediaPlayer({
 
           {requiresSignIn ? (
             <Link
-              href="/login"
+              href={links.signIn}
               className="mt-5 inline-flex min-h-12 items-center justify-center border border-[#c8a66a] bg-[#c8a66a] px-6 text-xs font-extrabold uppercase tracking-[0.1em] text-[#111318] transition hover:bg-[#e1c58f]"
             >
               Sign in
@@ -211,7 +215,7 @@ export default function PublicMediaPlayer({
 
           {requiresMembership ? (
             <Link
-              href="/membership"
+              href={links.membership}
               className="mt-5 inline-flex min-h-12 items-center justify-center border border-[#c8a66a] bg-[#c8a66a] px-6 text-xs font-extrabold uppercase tracking-[0.1em] text-[#111318] transition hover:bg-[#e1c58f]"
             >
               Unlock Recording - $2.99/month
@@ -263,7 +267,7 @@ export default function PublicMediaPlayer({
 
       {requiresSignIn ? (
         <Link
-          href="/login"
+          href={links.signIn}
           className="mt-5 inline-flex min-h-12 items-center justify-center border border-white/20 px-6 text-xs font-extrabold uppercase tracking-[0.1em] text-[#f4f1e9] transition hover:border-[#c8a66a] hover:text-[#e1c58f]"
         >
           Sign in
@@ -272,7 +276,7 @@ export default function PublicMediaPlayer({
 
       {requiresMembership ? (
         <Link
-          href="/membership"
+          href={links.membership}
           className="mt-5 inline-flex min-h-12 items-center justify-center border border-[#c8a66a] px-6 text-xs font-extrabold uppercase tracking-[0.1em] text-[#e1c58f] transition hover:bg-[#c8a66a]/10"
         >
           Unlock Recording - $2.99/month

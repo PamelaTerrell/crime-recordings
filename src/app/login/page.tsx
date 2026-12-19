@@ -2,30 +2,44 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import LoginForm from "./login-form";
+import GoogleSignInForm from "./google-sign-in-form";
+import { AccountSwitchNotice } from "@/app/_components/account-session-history";
+import { googleSignInEnabled } from "@/lib/google-sign-in";
+import { continuationFieldsFor, continuationHref, parseContinuation, resolveContinuation } from "@/lib/continuation";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = {
-  title: "Member Sign In",
+  title: "Sign In",
   description:
-    "Sign in securely to your Crime Recordings member account.",
+    "Sign in securely or create a free Crime Recordings account.",
 };
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { next } = await searchParams;
-  const destination =
-    next === "/membership" ? "/membership" : "/cases";
+  const query = await searchParams;
   const supabase = await createClient();
+  const continuation = await resolveContinuation(supabase, parseContinuation(query, ["error", "switched"]));
+  const switched = query.switched === "1";
+  const googleEnabled = googleSignInEnabled();
+  const fields = Array.from(continuationFieldsFor(continuation));
+  const invalidLink = query.error === "invalid-link" || query.error === "missing-code";
+
+  const googleFeedback = query.error === "google-incomplete"
+    ? "Google sign-in wasn’t completed. Try again or continue with email."
+    : query.error === "google-failed"
+      ? "We couldn’t sign you in with Google. Try again or continue with email."
+      : null;
 
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
 
-  if (user) {
-    redirect(destination);
+  if (user && !error) {
+    redirect(continuationHref(continuation));
   }
 
   return (
@@ -42,20 +56,35 @@ export default async function LoginPage({
           />
         </Link>
 
-        <p className="auth-eyebrow">Secure member access</p>
+        <p className="auth-eyebrow">Crime Recordings account</p>
 
-        <h1>Sign in to Crime Recordings</h1>
+        <h1>{switched ? "Switch account" : "Sign in or create a free account"}</h1>
 
-        <p className="auth-introduction">
-          Enter your email address and we will send you a secure, single-use
-          sign-in link. No password is required.
-        </p>
+        {switched ? <AccountSwitchNotice googleEnabled={googleEnabled} /> : (
+          <p className="auth-introduction">
+            Creating an account is free. Full archive membership is $2.99/month.
+          </p>
+        )}
 
-        <LoginForm />
+        {invalidLink && (
+          <p className="form-message form-error" role="alert">
+            This sign-in link is invalid or has expired. Enter your email to request a new link.
+          </p>
+        )}
+        {googleFeedback && <p className="form-message form-error" role="alert">{googleFeedback}</p>}
+        {googleEnabled && (
+          <>
+            <GoogleSignInForm fields={fields} />
+            <p className="auth-method-divider">or continue with email</p>
+          </>
+        )}
+        <LoginForm fields={fields} invalidLink={invalidLink} />
 
         <p className="auth-fine-print">
-          By continuing, you agree to use the archive responsibly and in
-          accordance with our future membership terms.
+          By continuing, you agree to our{" "}
+          <Link href="/terms" className="underline! underline-offset-4">Terms of Service</Link>
+          {" "}and{" "}
+          <Link href="/privacy" className="underline! underline-offset-4">Privacy Policy</Link>.
         </p>
 
         <Link href="/" className="auth-home-link">
