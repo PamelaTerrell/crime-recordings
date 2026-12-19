@@ -12,6 +12,7 @@ function playRequestedPreview(element: HTMLVideoElement | null) {
 }
 
 export default function HomepageFeaturedVideo({ title }: { title: string }) {
+  const [posterFailed, setPosterFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [source, setSource] = useState("");
   const [failed, setFailed] = useState(false);
@@ -61,15 +62,23 @@ export default function HomepageFeaturedVideo({ title }: { title: string }) {
           }}
         />
       ) : (
-        <button type="button" onClick={requestPreview} disabled={loading} aria-busy={loading} aria-label={`Play muted preview of ${title}`}>
-          <svg viewBox="0 0 600 150" aria-hidden="true">
-            <path d={Array.from({ length: 150 }, (_, i) => {
-              const height = 3 + Math.round(52 * Math.abs(Math.sin(i * 72) * Math.cos(i / 6) * Math.sin(i / 13)));
-              return `M${i * 4} ${75 - height}v${2 * height}`;
-            }).join(" ")} />
-          </svg>
-          <span aria-hidden="true">▶</span>
-          {loading ? "Loading preview…" : "Play preview · 0:10"}
+        <button type="button" onClick={requestPreview} disabled={loading} aria-busy={loading} aria-label={`Play preview · 0:10 · Muted excerpt of ${title}`}>
+          {!posterFailed && (
+            // Keep the public catalog check on each load, outside the image optimizer cache.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`/api/public/recordings/${preview.recordingId}/thumbnail`}
+              alt=""
+              fetchPriority="high"
+              onError={() => setPosterFailed(true)}
+            />
+          )}
+          <span>
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
+              <path d="M3 1l12 7-12 7z" />
+            </svg>
+            {loading ? "Loading…" : <><span className={styles.playText}>Play preview · </span>0:10</>}
+          </span>
         </button>
       )}
     </div>

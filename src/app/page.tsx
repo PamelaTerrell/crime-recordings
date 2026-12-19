@@ -147,34 +147,55 @@ export default async function Home() {
     <main className={styles.home}>
       <SiteHeader user={user} homepageOffer={offer} />
       <section className={styles.hero}>
-        <Image src="/archive-reels.webp" alt="" width={1536} height={1024}
+        <Image className={styles.reels} src="/archive-reels.webp" alt="" width={1536} height={1024}
           sizes="(max-width: 700px) 100vw, 74vw" preload />
         <div className={styles.wrap}>
-          <p className={styles.label}>The public records archive</p>
-          <h1>Real cases.<br /><em>Original recordings.</em></h1>
-          <p className={styles.lead}>
-            Hear the 911 calls, watch police interviews and read the
-            investigative files behind criminal cases.
-          </p>
-          <div className={styles.actions}>
-            {offer ? (
-              <>
-                <HomeLink className={styles.gold} href="/membership" placement="hero">
-                  Become a member <span aria-hidden="true">→</span>
-                </HomeLink>
-                <HomeLink className={styles.outline} href="/cases" placement="hero">Browse public records</HomeLink>
-              </>
-            ) : (
-              <>
-                <HomeLink className={styles.gold} href="/cases" placement="hero">
-                  Explore the archive <span aria-hidden="true">→</span>
-                </HomeLink>
-                <Link className={styles.outline} href="/account">My account</Link>
-              </>
+          <div className={styles.intro}>
+            <p className={styles.label}>The public records archive</p>
+            <h1>Real cases.<br /><em>Original recordings.</em></h1>
+            <p className={styles.lead}>
+              {offer ? (
+                <>
+                  {recordingCase ? "Watch this excerpt for free." : "Explore selected records for free."}{" "}
+                  For <strong>$2.99 a month</strong>, get members-only recordings,
+                  photographs and investigative documents, including new releases.
+                </>
+              ) : "Hear the 911 calls, watch police interviews and read the investigative files behind criminal cases."}
+            </p>
+            <div className={styles.actions}>
+              {offer ? (
+                <>
+                  <HomeLink className={styles.gold} href="/membership" placement="hero">
+                    Become a member <span aria-hidden="true">→</span>
+                  </HomeLink>
+                  <HomeLink className={styles.outline} href="/cases" placement="hero">Browse public records</HomeLink>
+                </>
+              ) : (
+                <>
+                  <HomeLink className={styles.gold} href="/cases" placement="hero">
+                    Explore the archive <span aria-hidden="true">→</span>
+                  </HomeLink>
+                  <Link className={styles.outline} href="/account">My account</Link>
+                </>
+              )}
+            </div>
+            {!offer && (
+              <p className={styles.note}>{membership ? "Your membership is active." : "Check your membership status in My Account."}</p>
             )}
           </div>
-          <p className={styles.note}>{offer ? "Explore selected records for free. Unlock members-only case materials across the archive for just $2.99 per month."
-            : membership ? "Your membership is active." : "Check your membership status in My Account."}</p>
+          {recordingCase && video.data && (
+            <section className={styles.recording} aria-labelledby="featured-case">
+              <p className={styles.label}>Original public recording</p>
+              <HomepageFeaturedVideo title={video.data.title} />
+              <div className={styles.caption}>
+                <h2 id="featured-case">{recordingCase.title}</h2>
+                <p>{video.data.title}</p>
+                <Link className={styles.more} prefetch={false} href={`/cases/${recordingCase.slug}`}>
+                  Explore the complete case <span aria-hidden="true">→</span>
+                </Link>
+              </div>
+            </section>
+          )}
         </div>
       </section>
 
@@ -187,18 +208,6 @@ export default async function Home() {
       )}
 
       <div className={styles.wrap}>
-        {recordingCase && video.data && (
-          <section className={styles.recording}>
-            <HomepageFeaturedVideo title={video.data.title} />
-            <div>
-              <p className={styles.label}>Public recording</p>
-              <h2>{video.data.title}</h2>
-              <p>{recordingCase.title}</p>
-              <Link className={styles.more} prefetch={false} href={`/cases/${recordingCase.slug}`}>Explore this case →</Link>
-            </div>
-          </section>
-        )}
-
         {libby?.photo && (
           <section className={styles.section}>
             <div className={styles.heading}>

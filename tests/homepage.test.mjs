@@ -32,7 +32,7 @@ function database(cases, recordings) {
         select() { return this; },
         eq(key, value) { rows = rows.filter(row => row[key] === value); return this; },
         like(key, pattern) { rows = rows.filter(row => row[key].startsWith(pattern.slice(0, -1))); return this; },
-        lte() { return this; },
+        lte(key, value) { rows = rows.filter(row => Date.parse(row[key]) <= Date.parse(value)); return this; },
         order() { return this; },
         returns() { return { data: rows, count: rows.length }; },
         maybeSingle() { return { data: rows[0] ?? null }; },
@@ -54,7 +54,10 @@ for (const state of ["anonymous", "signed-in", "subscriber", "unknown"]) {
       } },
       "./unsolved/cases": { unsolvedCases: [] },
       "./homepage-preview": { preview },
-      "./homepage-featured-video": () => null,
+      "./homepage-featured-video": load("src/app/homepage-featured-video.tsx", {
+        "./homepage-preview": { preview },
+        "./home.module.css": {},
+      }).default,
       "./_components/home-link": ({ href, children }) => React.createElement("a", { href }, children),
       "./_components/site-header": () => null,
       "./_components/site-footer": () => null,
@@ -65,11 +68,21 @@ for (const state of ["anonymous", "signed-in", "subscriber", "unknown"]) {
     const html = renderToStaticMarkup(await Home());
     assert.doesNotMatch(html, /Embargoed|private-key|X-Amz-Signature|<video/);
     assert.match(html, /Public interview/);
+    assert.match(html, /Original public recording/);
+    assert.match(html, /id="featured-case">Sample case/);
+    assert.match(html, /href="\/cases\/sample"/);
+    assert.ok(html.includes(`/api/public/recordings/${preview.recordingId}/thumbnail`));
+    assert.ok(html.indexOf("Original public recording") < html.indexOf("Published cases"));
     assert.match(html, /href="\/cases"/);
     const offer = state === "anonymous" || state === "signed-in";
     assert.equal(html.includes('href="/membership"'), offer);
     assert.equal(html.includes('href="/account"'), !offer);
     assert.equal(html.includes("$2.99"), offer);
+    for (const unavailable of [{ access_level: "member" }, { is_published: false }]) {
+      db.from = database([parent], [{ ...recording, ...unavailable }]).from;
+      const fallback = renderToStaticMarkup(await Home());
+      assert.doesNotMatch(fallback, /Original public recording|Public interview|\/thumbnail|Watch this excerpt/);
+    }
   });
 }
 
