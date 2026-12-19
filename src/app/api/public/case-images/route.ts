@@ -4,7 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 import { loadCaseAccess, publicCaseMedia } from "@/lib/case-access";
-import { publishedCaseIsAvailable } from "@/lib/case-document-access";
+import { loadSensitiveDocumentTitles, publishedCaseIsAvailable } from "@/lib/case-document-access";
 
 export async function POST(request: Request) {
   try {
@@ -107,8 +107,12 @@ export async function POST(request: Request) {
     // Use its case-level PDF policy, not the stored document access label.
     const canReadExhibits = caseRecord.recording_access_strategy === "fully_free" || membership.eligible;
     const publishedExhibits = (exhibitRows ?? []).filter(row => row.case_id === caseId);
+    const sensitiveTitles = await loadSensitiveDocumentTitles(supabaseAdmin, caseId, publishedExhibits, membership.eligible);
     const photographicExhibits = canReadExhibits ? publishedExhibits.map(row => ({
-      id: row.id, title: row.is_sensitive === false ? row.title : "Sensitive document",
+      id: row.id,
+      title: row.is_sensitive === false
+        ? row.title?.trim() || "Untitled document"
+        : sensitiveTitles.get(row.id) ?? "Sensitive document",
       description: row.is_sensitive === false ? row.description : null,
       ...((membership.eligible || (caseRecord.recording_access_strategy === "fully_free" && row.is_sensitive === false && publicEvidenceDownload("document", row.id))) && { canDownload: true }),
     })) : [];

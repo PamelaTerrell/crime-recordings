@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import AccountNavigation from "@/app/_components/account-navigation";
 import { stripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -56,7 +57,9 @@ export default async function MembershipStatusPage() {
     <main className="flex min-h-screen flex-col bg-[#080b0f] text-[#f4f1e9]">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-5 md:px-10">
         <Link href="/" className="font-serif text-2xl font-medium">Crime Recordings</Link>
-        <Link href="/account" className="inline-flex min-h-11 items-center text-sm text-[#e1c58f]!">My Account</Link>
+        <nav className="public-page-nav" aria-label="Account navigation">
+          <AccountNavigation email={user.email} intent={caseIntent ? { next: "case", caseIntent } : undefined} />
+        </nav>
       </header>
 
       <section className="flex flex-1 items-center justify-center px-5 py-8 md:py-16">

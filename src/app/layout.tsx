@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
+import AccountSessionHistory from "./_components/account-session-history";
 import "./globals.css";
 
 const siteUrl = "https://www.crimerecordings.com";
@@ -176,6 +177,7 @@ export default function RootLayout({
       data-scroll-behavior="smooth"
     >
       <body>
+        <AccountSessionHistory />
         {children}
 
         <Script

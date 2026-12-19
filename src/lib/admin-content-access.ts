@@ -4,7 +4,12 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export async function hasPrivilegedAssurance(session: SupabaseClient, userId: string) {
   const { data, error } = await session.auth.getClaims();
-  return !error && data?.claims.sub === userId && data.claims.aal === "aal2";
+  if (error || data?.claims.sub !== userId) return false;
+  if (data.claims.aal === "aal2") return true;
+  if (data.claims.aal !== "aal1") return false;
+
+  const assurance = await session.rpc("current_staff_has_privileged_assurance");
+  return !assurance.error && assurance.data === true;
 }
 
 export async function readPrivilegedRole(session: SupabaseClient, userId: string) {

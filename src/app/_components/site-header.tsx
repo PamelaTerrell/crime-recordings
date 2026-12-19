@@ -1,14 +1,17 @@
 import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import AccountNavigation from "./account-navigation";
 
 type SiteHeaderProps = {
-  isSignedIn?: boolean;
+  user?: { email?: string } | null;
   currentPage?: "home" | "about" | "unsolved";
 };
 
-export default function SiteHeader({
-  isSignedIn,
+export default async function SiteHeader({
+  user,
   currentPage = "home",
 }: SiteHeaderProps) {
+  const currentUser = user === undefined ? (await (await createClient()).auth.getUser()).data.user : user;
   return (
     <header className="site-header">
       <Link
@@ -33,10 +36,7 @@ export default function SiteHeader({
           About &amp; Contact
         </Link>
         <Link href="/membership">Join for $2.99</Link>
-        {isSignedIn ? <span className="text-[#8fc6a3]">Signed in</span> : null}
-        <Link href={isSignedIn === false ? "/login" : "/account"}>
-          {isSignedIn === false ? "Sign in" : "My Account"}
-        </Link>
+        {currentUser ? <AccountNavigation email={currentUser.email} /> : <Link href="/login">Sign in</Link>}
       </nav>
     </header>
   );

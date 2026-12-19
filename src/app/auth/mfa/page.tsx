@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SwitchAccount from "@/app/_components/switch-account";
 import { redirect } from "next/navigation";
 import { hasPrivilegedAssurance, readStaffRole } from "@/lib/admin-content-access";
 import { createClient } from "@/lib/supabase/server";
@@ -21,6 +22,7 @@ export default async function StaffMfaPage() {
       <section className="auth-card">
         <p className="auth-eyebrow">Staff account</p>
         <h1>Verify your authenticator</h1>
+        {user.email && <p className="account-navigation-email">{user.email}</p>}
         {factor ? (
           <>
             <p className="auth-introduction">Enter the current code from the authenticator you set up for Crime Recordings.</p>
@@ -36,6 +38,7 @@ export default async function StaffMfaPage() {
           <p className="auth-introduction">Contact the site owner to set up or recover your staff authenticator.</p>
         )}
         <Link className="auth-home-link" href="/account">Return to My Account</Link>
+        <SwitchAccount />
       </section>
     </main>
   );

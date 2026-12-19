@@ -31,6 +31,7 @@ export default function SiteFooter({
           <Link href="/">Crime Recordings</Link>
           <Link href="/cases">Case Archive</Link>
           <Link href="/about">About &amp; Contact</Link>
+          <Link href="/careers">Careers</Link>
           <Link href="/membership">Membership</Link>
           <Link
             href={isSignedIn === false ? "/login" : "/account"}

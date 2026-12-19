@@ -37,7 +37,12 @@ export async function startGoogleSignIn(_previousState: LoginState, formData: Fo
     callback.hash = "";
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: callback.href, scopes: "openid", skipBrowserRedirect: true },
+      options: {
+        redirectTo: callback.href,
+        scopes: "openid",
+        skipBrowserRedirect: true,
+        queryParams: { prompt: "select_account" },
+      },
     });
     if (error || !data.url) return unavailable;
     authorizeUrl = data.url;

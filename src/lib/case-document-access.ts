@@ -1,3 +1,4 @@
+import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type DocumentMembership = { eligible: boolean; validUntil: number | null };
@@ -32,6 +33,39 @@ export async function loadDocumentMembership(supabase: SupabaseClient, userId: s
     .limit(1).maybeSingle();
   if (error) throw new Error("Membership verification unavailable.");
   return documentSubscriptionEligibility(data);
+}
+
+// Server callers supply verified case access and rows from a published catalog.
+export async function loadSensitiveDocumentTitles(
+  admin: SupabaseClient,
+  caseId: string,
+  documents: readonly { id: string; is_sensitive: boolean | null }[],
+  hasCaseAccess: boolean,
+) {
+  const titles = new Map<string, string>();
+  if (!hasCaseAccess) return titles;
+
+  const sensitiveIds = documents.filter(document => document.is_sensitive !== false).map(document => document.id);
+  if (sensitiveIds.length === 0) return titles;
+
+  try {
+    const { data, error } = await admin.from("case_documents")
+      .select("id,title")
+      .eq("case_id", caseId)
+      .eq("is_published", true)
+      .in("id", sensitiveIds);
+
+    if (!error) {
+      for (const document of data ?? []) {
+        const title = document.title?.trim();
+        if (title) titles.set(document.id, title);
+      }
+    }
+  } catch {
+    // A lookup failure leaves the catalog's sensitive titles masked.
+    titles.clear();
+  }
+  return titles;
 }
 
 export function documentUrlLifetime(isShowcase: boolean, membership: DocumentMembership, now = Date.now()) {

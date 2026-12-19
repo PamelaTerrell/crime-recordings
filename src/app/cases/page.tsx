@@ -1,5 +1,6 @@
 import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { hasVerifiedAdministrator } from "@/lib/admin-content-access";
+import AccountNavigation from "@/app/_components/account-navigation";
 import { documentSubscriptionEligibility } from "@/lib/case-document-access";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -617,18 +618,8 @@ export default async function CasesArchivePage({
             Cases
           </Link>
 
-          {isSignedIn ? (
-            <>
-              <span className="hidden text-[#8fc6a3] sm:inline">
-                Signed in
-              </span>
-              <Link
-                href="/account"
-                className="transition hover:text-[#e1c58f]"
-              >
-                My Account
-              </Link>
-            </>
+          {user ? (
+            <AccountNavigation email={user.email} intent={{ next: "/cases" }} />
           ) : (
             <Link
               href="/login"

@@ -186,7 +186,7 @@ export default async function Home() {
 
   return (
     <main>
-      <SiteHeader isSignedIn={isSignedIn} />
+      <SiteHeader user={user} />
 
       {/* Prominent archive shortcut for desktop and mobile */}
       <nav

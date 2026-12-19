@@ -34,8 +34,38 @@ for(const reason of ['Investigate whsec_SECRET_VALUE carefully','Contact custome
 test('financial page independently checks current administrator even under editorial shell',async()=>{let checked=false;const Page=load('src/app/admin/purchases/page.tsx',{'@/lib/purchase-admin':{requirePurchaseAdmin:async()=>{checked=true;throw new PurchaseError(403,'denied');},operationsEnabled:()=>true},'./purchase-workbench':{default:()=>null}}).default;await assert.rejects(Page(),/denied/);assert.equal(checked,true);});
 test('Auth failure cannot be bypassed by a user payload',async()=>{const session={auth:{getUser:async()=>({data:{user:{id:uid}},error:{message:'expired'}})},rpc:async()=>{throw new Error('must not query role');}};const mod=load('src/lib/purchase-admin.ts',{'@/lib/supabase/server':{createClient:async()=>session},'@/lib/case-purchase':{PurchaseError},'@/lib/admin-content-access':load('src/lib/admin-content-access.ts',{'@/lib/supabase/admin':{supabaseAdmin:{}}})});await assert.rejects(mod.requirePurchaseAdmin(),e=>e.status===401);});
 
-test("administrator with first-factor session cannot use the financial RPC context", async () => {
-  const f = fixture("admin", true, "aal1");
+const assuranceRpc = "current_staff_has_privileged_assurance";
+
+function firstFactorFixture(role, response) {
+  const f = fixture(role, true, "aal1");
+  const rpc = f.session.rpc;
+  f.session.rpc = async (name, args) => {
+    if (name !== assuranceRpc) return rpc(name, args);
+    f.calls.push({ name, args });
+    return response;
+  };
+  return f;
+}
+
+for (const [reason, response] of [
+  ["false", { data: false, error: null }],
+  ["missing", { data: null, error: null }],
+  ["malformed", { data: { id: oid, state: "queued" }, error: null }],
+  ["failed despite truthy data", { data: true, error: { code: "42501" } }],
+]) {
+  test(`first-factor administrator denied before financial RPCs when assurance is ${reason}`, async () => {
+    const f = firstFactorFixture("admin", response);
+    await assert.rejects(f.admin.requirePurchaseAdmin(), error => error.status === 403);
+    // The complete trace excludes the financial context and all mutation RPCs.
+    assert.deepEqual(f.calls, [{ name: assuranceRpc, args: undefined }]);
+  });
+}
+
+test("privileged assurance alone does not authorize financial operations", async () => {
+  const f = firstFactorFixture("editor", { data: true, error: null });
   await assert.rejects(f.admin.requirePurchaseAdmin(), error => error.status === 403);
-  assert.deepEqual(f.calls, []);
+  assert.deepEqual(f.calls, [
+    { name: assuranceRpc, args: undefined },
+    { name: "case_purchase_admin_context", args: undefined },
+  ]);
 });

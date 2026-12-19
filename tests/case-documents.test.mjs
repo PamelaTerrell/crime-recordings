@@ -89,6 +89,7 @@ function fixture(options = {}) {
     "./case-documents": { __esModule: true, default: (props) => React.createElement(load("src/app/cases/[slug]/case-documents.tsx", mocks).default, props) },
     "@/lib/case-purchase": { purchaseCheckoutEnabled: () => false },
     "@/app/case-purchases/purchase-controls": { __esModule: true, default: () => null },
+    "@/app/_components/account-navigation": { __esModule: true, default: () => null },
     "server-only": {},
     "@/lib/continuation": continuation,
     "@/lib/case-document-access": access,
@@ -251,13 +252,57 @@ test("page does not reveal a future-published case", async (t) => {
   const page = load("src/app/cases/[slug]/page.tsx", f.mocks);
   await assert.rejects(page.default({ params: Promise.resolve({ slug: "sample" }) }), /NOT_FOUND/);
 });
-test("page masks sensitive metadata even if a stale catalog returns it", async (t) => {
+const sensitiveCatalog = [{ id, case_id: caseId, title: "STALE TITLE", description: "PRIVATE DESCRIPTION",
+  source_name: "PRIVATE SOURCE", source_reference: "PRIVATE REFERENCE", is_sensitive: true,
+  access_level: "member", file_size_bytes: 2048, document_date: "2026-10-25" }];
+
+for (const [label, options, canLookup, canShowTitle] of [
+  ["anonymous", { user: null }, false, false],
+  ["free account", { subscription: null }, false, false],
+  ["expired membership", { subscription: { status: "active", current_period_end: after(-1) } }, false, false],
+  ["auth verification failure", { authError: true }, false, false],
+  ["membership lookup failure", { queryError: "subscriptions" }, false, false],
+  ["first-factor administrator", { role: "admin", aal: "aal1", subscription: null }, false, false],
+  ["verified administrator", { role: "admin", subscription: null }, true, true],
+  ["active subscriber", {}, true, true],
+  ["missing title", { document: { title: " " } }, true, false],
+  ["title lookup failure", { queryError: "case_documents" }, true, false],
+  ["document is unpublished", { document: { is_published: false } }, true, false],
+  ["document belongs to a different case", { document: { case_id: "other" } }, true, false],
+]) {
+  test(`sensitive title on case page: ${label}`, async (t) => {
+    t.mock.method(Date, "now", () => now);
+    const f = fixture({ ...options, catalog: sensitiveCatalog,
+      document: { title: "Administrator-assigned report title", ...options.document } });
+    const page = load("src/app/cases/[slug]/page.tsx", f.mocks);
+    const html = renderToStaticMarkup(await page.default({ params: Promise.resolve({ slug: "sample" }) }));
+    assert.match(html, canShowTitle ? /Administrator-assigned report title/ : /Sensitive document/);
+    if (!canShowTitle) assert.doesNotMatch(html, /Administrator-assigned report title/);
+    assert.doesNotMatch(html, /STALE TITLE|PRIVATE (DESCRIPTION|SOURCE|REFERENCE)|object_key/);
+    assert.match(html, /PDF document.*Members only.*2\.0 KB.*2026-10-25.*Sensitive material/s);
+    if (canShowTitle) {
+      assert.match(html, /aria-label="View PDF: Administrator-assigned report title/);
+      assert(html.includes(`/api/public/case-documents/${id}?download=1`));
+    }
+    const lookups = f.calls.filter((call) => call.table === "case_documents");
+    assert.equal(lookups.length, Number(canLookup));
+    if (canLookup) assert.deepEqual(lookups[0], { table: "case_documents", admin: true, fields: "id,title",
+      filters: [["eq", "case_id", caseId], ["eq", "is_published", true], ["in", "id", [id]]] });
+  });
+}
+
+test("anonymous showcase retains its public PDF link and masked sensitive title", async (t) => {
   t.mock.method(Date, "now", () => now);
-  const f = fixture({ user: null, catalog: [{ id, case_id: caseId, title: "PRIVATE TITLE", description: "PRIVATE DESCRIPTION",
-    source_name: "PRIVATE SOURCE", source_reference: "PRIVATE REFERENCE", is_sensitive: true, access_level: "member" }] });
+  const f = fixture({ user: null, parent: { recording_access_strategy: "fully_free" },
+    catalog: [{ ...sensitiveCatalog[0], access_level: "public" }],
+    document: { title: "Administrator-assigned report title" } });
   const page = load("src/app/cases/[slug]/page.tsx", f.mocks);
   const html = renderToStaticMarkup(await page.default({ params: Promise.resolve({ slug: "sample" }) }));
-  assert.match(html, /Sensitive document/); assert.doesNotMatch(html, /PRIVATE (TITLE|DESCRIPTION|SOURCE|REFERENCE)/);
+  assert.match(html, /Sensitive document/);
+  assert.doesNotMatch(html, /Administrator-assigned report title|STALE TITLE/);
+  assert(html.includes(`href="/api/public/case-documents/${id}"`));
+  assert(!html.includes(`/api/public/case-documents/${id}?download=1`));
+  assert(!f.calls.some((call) => call.table === "case_documents"));
 });
 test("catalog lookup failure is generic and never falls back to base-table reads", async (t) => {
   t.mock.method(Date, "now", () => now);

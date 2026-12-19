@@ -1,4 +1,5 @@
 import { hasPrivilegedAssurance } from "@/lib/admin-content-access";
+import SwitchAccount from "@/app/_components/switch-account";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
@@ -82,9 +83,6 @@ export default async function AdminLayout({
                 {role === "admin" ? "Administrator" : "Editor"}
               </span>
 
-              {user.email && (
-                <span className="admin-account-email">{user.email}</span>
-              )}
             </div>
 
             <span
@@ -104,6 +102,8 @@ export default async function AdminLayout({
             + Create Case
           </Link>
           <Link href="/account">My Account</Link>
+          {user.email && <span className="account-navigation-email">{user.email}</span>}
+          <SwitchAccount />
           <Link
             href="/"
             target="_blank"

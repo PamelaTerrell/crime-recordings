@@ -2269,9 +2269,56 @@ background 180ms ease,
 
 .site-nav :is(a, button):focus-visible,
 .public-page-nav :is(a, button):focus-visible,
-.admin-nav a:focus-visible {
+.admin-nav :is(a, button):focus-visible,
+.account-switch-button:focus-visible {
   outline: 2px solid var(--accent-light);
   outline-offset: 3px;
+}
+
+.account-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.site-nav .account-navigation {
+  grid-column: 1 / -1;
+}
+
+.account-navigation-email,
+.account-details strong {
+  overflow-wrap: anywhere;
+}
+
+.account-navigation-email {
+  color: #d5d0c6;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.account-switch-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--border);
+  color: #e1c58f;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.account-switch-button:hover {
+  background: #c8a66a18;
+}
+
+.account-actions .account-switch-button {
+  width: 100%;
 }
 
 .public-video {

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import LoginForm from "./login-form";
 import GoogleSignInForm from "./google-sign-in-form";
+import { AccountSwitchNotice } from "@/app/_components/account-session-history";
 import { googleSignInEnabled } from "@/lib/google-sign-in";
 import { continuationFieldsFor, continuationHref, parseContinuation, resolveContinuation } from "@/lib/continuation";
 import { createClient } from "@/lib/supabase/server";
@@ -20,7 +21,9 @@ export default async function LoginPage({
 }) {
   const query = await searchParams;
   const supabase = await createClient();
-  const continuation = await resolveContinuation(supabase, parseContinuation(query, ["error"]));
+  const continuation = await resolveContinuation(supabase, parseContinuation(query, ["error", "switched"]));
+  const switched = query.switched === "1";
+  const googleEnabled = googleSignInEnabled();
   const fields = Array.from(continuationFieldsFor(continuation));
   const invalidLink = query.error === "invalid-link" || query.error === "missing-code";
 
@@ -55,11 +58,13 @@ export default async function LoginPage({
 
         <p className="auth-eyebrow">Crime Recordings account</p>
 
-        <h1>Sign in or create a free account</h1>
+        <h1>{switched ? "Switch account" : "Sign in or create a free account"}</h1>
 
-        <p className="auth-introduction">
-          Creating an account is free. Full archive membership is $2.99/month.
-        </p>
+        {switched ? <AccountSwitchNotice googleEnabled={googleEnabled} /> : (
+          <p className="auth-introduction">
+            Creating an account is free. Full archive membership is $2.99/month.
+          </p>
+        )}
 
         {invalidLink && (
           <p className="form-message form-error" role="alert">
@@ -67,7 +72,7 @@ export default async function LoginPage({
           </p>
         )}
         {googleFeedback && <p className="form-message form-error" role="alert">{googleFeedback}</p>}
-        {googleSignInEnabled() && (
+        {googleEnabled && (
           <>
             <GoogleSignInForm fields={fields} />
             <p className="auth-method-divider">or continue with email</p>

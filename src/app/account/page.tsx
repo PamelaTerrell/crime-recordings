@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import SwitchAccount from "@/app/_components/switch-account";
 import { signOut } from "@/app/login/actions";
 import { documentSubscriptionEligibility } from "@/lib/case-document-access";
 import { createClient } from "@/lib/supabase/server";
@@ -42,7 +43,10 @@ function formatDate(value: string | null | undefined) {
   }).format(date);
 }
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const switchFailed = (await searchParams).switch === "failed";
   const supabase = await createClient();
 
   const {
@@ -126,7 +130,7 @@ export default async function AccountPage() {
 
         <div className="account-details">
           <div>
-            <span>Email</span>
+            <span>Signed-in email</span>
             <strong>
               {user.email ?? "Not available"}
             </strong>
@@ -210,7 +214,14 @@ export default async function AccountPage() {
           </section>
         )}
 
+        {switchFailed && (
+          <p className="form-message form-error" role="alert">
+            We couldn’t end this session. Please try switching accounts again.
+          </p>
+        )}
+
         <div className="account-actions">
+          <SwitchAccount />
           {role?.role === "researcher" && (
             <Link href="/auth/mfa" className="admin-primary-link">Verify staff access</Link>
           )}

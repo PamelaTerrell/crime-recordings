@@ -54,7 +54,13 @@ test("Google initiation uses the exact canonical callback and preserves safe con
   await assert.rejects(startGoogleSignIn({}, form), /https:\/\/auth.example.test/);
   assert.deepEqual(f.observed.clientOptions, { secureOAuthVerifier: true });
   assert.deepEqual(f.observed.initiation, {
-    provider: "google", options: { redirectTo: origin + "/auth/callback", scopes: "openid", skipBrowserRedirect: true },
+    provider: "google",
+    options: {
+      redirectTo: origin + "/auth/callback",
+      scopes: "openid",
+      skipBrowserRedirect: true,
+      queryParams: { prompt: "select_account" },
+    },
   });
   assert.deepEqual(f.observed.cookieWrites, [[google.googleContinuationCookie, caseTarget,
     { secure: true, httpOnly: true, sameSite: "lax", path: "/auth/callback", maxAge: 600 },

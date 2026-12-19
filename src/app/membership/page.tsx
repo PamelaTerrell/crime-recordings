@@ -7,6 +7,7 @@ import { canResumeCheckout, checkoutIntentCookie, getCheckoutIntent, loadOwnedCh
 import { createClient } from "@/lib/supabase/server";
 import { loadDocumentMembership } from "@/lib/case-document-access";
 import { signOut } from "@/app/login/actions";
+import AccountNavigation from "@/app/_components/account-navigation";
 import CheckoutButton from "./checkout-button";
 
 export const metadata: Metadata = {
@@ -88,7 +89,7 @@ export default async function MembershipPage({
           <Link href="/cases">Cases</Link>
           {user ? (
             <>
-              <Link href="/account">My Account</Link>
+              <AccountNavigation email={user.email} intent={{ next: "/membership", caseIntent }} />
               <form action={signOut}>
                 <button type="submit" className="cursor-pointer">Sign out</button>
               </form>

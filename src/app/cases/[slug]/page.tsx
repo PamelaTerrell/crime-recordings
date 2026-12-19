@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { publishedCaseIsAvailable } from "@/lib/case-document-access";
+import { loadSensitiveDocumentTitles, publishedCaseIsAvailable } from "@/lib/case-document-access";
 import { loadCaseAccess } from "@/lib/case-access";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import PurchaseControls from "@/app/case-purchases/purchase-controls";
@@ -14,6 +14,7 @@ import PublicMediaPlayer from "./public-media-player";
 import { caseContinuationLinks, parseCaseIntent, signInHref } from "@/lib/continuation";
 import CaseImageGallery from "./case-image-gallery";
 import CaseDocuments from "./case-documents";
+import AccountNavigation from "@/app/_components/account-navigation";
 import { loadPublishedCaseVisualCounts } from "@/lib/case-image-count";
 
 type PublicCasePageProps = {
@@ -149,6 +150,8 @@ async function getPublishedCase(slug: string) {
     }
   }
 
+  const sensitiveTitles = await loadSensitiveDocumentTitles(supabaseAdmin, caseItem.id, documents ?? [], hasCaseAccess);
+
   // createClient uses request-time cookies, so this count is fetched again on
   // each page request rather than being fixed at build time or polled by clients.
   const visualCounts = await loadPublishedCaseVisualCounts(supabase, caseItem.id);
@@ -160,12 +163,12 @@ async function getPublishedCase(slug: string) {
     publishedImageCount,
     publishedExhibitCount,
     recordings: recordingsWithThumbnails,
-    // Defense in depth: never render sensitive text even if a stale catalog
-    // definition accidentally returns it. Editorial unmasking needs separate review.
     documents: (documents ?? []).map((document) => document.is_sensitive === false
-      ? document
-      : { ...document, title: "Sensitive document", description: null, source_name: null, source_reference: null }),
+      ? { ...document, title: document.title?.trim() || "Untitled document" }
+      : { ...document, title: sensitiveTitles.get(document.id) ?? "Sensitive document",
+          description: null, source_name: null, source_reference: null }),
     isAuthenticated: Boolean(user),
+    signedInEmail: user?.email,
     hasCaseAccess,
     documentVerificationFailed,
   };
@@ -290,6 +293,7 @@ export default async function PublicCasePage({
     recordings,
     documents,
     isAuthenticated,
+    signedInEmail,
     hasCaseAccess,
     documentVerificationFailed,
     publishedImageCount,
@@ -340,17 +344,7 @@ export default async function PublicCasePage({
           </Link>
 
           {isAuthenticated ? (
-            <>
-              <span className="hidden text-[#8fc6a3] sm:inline">
-                Signed in
-              </span>
-              <Link
-                href="/account"
-                className="transition hover:text-[#e1c58f]"
-              >
-                My Account
-              </Link>
-            </>
+            <AccountNavigation email={signedInEmail} intent={caseIntent ? { next: "case", caseIntent } : undefined} />
           ) : (
             <Link
               href={signIn}
