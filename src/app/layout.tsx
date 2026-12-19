@@ -155,6 +155,9 @@ const organizationStructuredData = {
     "CrimeRecordings.com",
   ],
   url: `${siteUrl}/`,
+  sameAs: [
+    "https://www.tiktok.com/@crime.recordings",
+  ],
   logo: {
     "@type": "ImageObject",
     url: `${siteUrl}/crime-recordings-logo.png`,
