@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import HomeLink from "./home-link";
 import AccountNavigation from "./account-navigation";
 
 type SiteHeaderProps = {
+  homepageOffer?: boolean;
   user?: { email?: string } | null;
   currentPage?: "home" | "about" | "unsolved";
 };
 
 export default async function SiteHeader({
+  homepageOffer,
   user,
   currentPage = "home",
 }: SiteHeaderProps) {
@@ -22,7 +25,9 @@ export default async function SiteHeader({
         Crime Recordings
       </Link>
       <nav className="site-nav" aria-label="Primary navigation">
-        <Link href="/cases">The Archive</Link>
+        {homepageOffer === undefined ? <Link href="/cases">The Archive</Link> : (
+          <HomeLink href="/cases" placement="header">The Archive</HomeLink>
+        )}
         <Link
           href="/unsolved"
           aria-current={currentPage === "unsolved" ? "page" : undefined}
@@ -35,7 +40,14 @@ export default async function SiteHeader({
         >
           About &amp; Contact
         </Link>
-        <Link href="/membership">Join for $2.99</Link>
+        {homepageOffer ? (
+          <HomeLink href="/membership" placement="header">
+            <span className="hidden min-[701px]:inline">Join for $2.99</span>
+            <span className="min-[701px]:hidden">Join · $2.99/mo</span>
+          </HomeLink>
+        ) : (
+          <Link href="/membership">{homepageOffer === false ? "Membership" : "Join for $2.99"}</Link>
+        )}
         {currentUser ? <AccountNavigation email={currentUser.email} /> : <Link href="/login">Sign in</Link>}
       </nav>
     </header>
