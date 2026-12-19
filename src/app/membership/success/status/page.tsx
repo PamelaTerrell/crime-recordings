@@ -1,3 +1,4 @@
+import SiteFooter from "@/app/_components/site-footer";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -87,6 +88,7 @@ export default async function MembershipStatusPage() {
           )}
         </div>
       </section>
+      <SiteFooter isSignedIn />
     </main>
   );
 }

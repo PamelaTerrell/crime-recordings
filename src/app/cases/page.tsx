@@ -1,3 +1,4 @@
+import SiteFooter from "@/app/_components/site-footer";
 import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { hasVerifiedAdministrator } from "@/lib/admin-content-access";
 import AccountNavigation from "@/app/_components/account-navigation";
@@ -1207,27 +1208,7 @@ export default async function CasesArchivePage({
       </section>
 
       {/* FOOTER */}
-      <footer className="flex flex-col justify-between gap-5 border-t border-white/10 px-5 py-10 text-sm text-[#747b84] md:flex-row md:px-10 lg:px-16">
-        <div>
-          <p className="m-0">
-            Crime Recordings ·
-            Public-record
-            documentary archive
-          </p>
-
-          <p className="mt-2 text-xs text-[#555c65]">
-            Real cases. Original
-            source materials.
-          </p>
-        </div>
-
-        <Link
-          href="/"
-          className="text-[#e1c58f] transition hover:text-[#f4f1e9]"
-        >
-          Return home
-        </Link>
-      </footer>
+      <SiteFooter isSignedIn={isSignedIn} />
     </main>
   );
 }

@@ -4,8 +4,10 @@ import Link from "next/link";
 
 export default function SiteFooter({
   isSignedIn,
+  currentPage,
 }: {
   isSignedIn?: boolean;
+  currentPage?: "privacy" | "terms";
 }) {
   return (
     <footer className="site-footer">
@@ -50,20 +52,35 @@ export default function SiteFooter({
           className="flex flex-wrap gap-x-6 gap-y-3"
           aria-label="Footer navigation"
         >
-          <Link href="/">Crime Recordings</Link>
-          <Link href="/cases">Case Archive</Link>
-          <Link href="/about">About &amp; Contact</Link>
-          <Link href="/careers">Careers</Link>
-          <Link href="/membership">Membership</Link>
+          <Link prefetch={false} href="/">Crime Recordings</Link>
+          <Link prefetch={false} href="/cases">Case Archive</Link>
+          <Link prefetch={false} href="/about">About &amp; Contact</Link>
+          <Link prefetch={false} href="/careers">Careers</Link>
+          <Link prefetch={false} href="/membership">Membership</Link>
           <Link
+            prefetch={false}
             href={isSignedIn === false ? "/login" : "/account"}
           >
             {isSignedIn === false
               ? "Sign in"
               : "My Account"}
           </Link>
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/terms">Terms</Link>
+          <Link
+            prefetch={false}
+            href="/privacy"
+            aria-current={currentPage === "privacy" ? "page" : undefined}
+            className="aria-[current=page]:text-[#e1c58f]"
+          >
+            Privacy
+          </Link>
+          <Link
+            prefetch={false}
+            href="/terms"
+            aria-current={currentPage === "terms" ? "page" : undefined}
+            className="aria-[current=page]:text-[#e1c58f]"
+          >
+            Terms
+          </Link>
         </nav>
 
         <div className="flex flex-col gap-2">
