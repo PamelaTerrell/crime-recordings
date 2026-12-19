@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { reportConversion } from "@/lib/conversion-events";
 import type { CaseIntent } from "@/lib/continuation";
 
 type CheckoutResponse = {
@@ -47,6 +48,11 @@ export default function CheckoutButton({ caseIntent, signInUrl }: { caseIntent?:
         );
       }
 
+      // The API returns the same handoff for new and resumed sessions.
+      if (!data.alreadySubscribed && typeof data.checkoutUrl === "string" &&
+          data.checkoutUrl.startsWith("https://checkout.stripe.com/")) {
+        reportConversion({ event: "membership_checkout_start" });
+      }
       window.location.href = data.checkoutUrl;
     } catch (checkoutError) {
       setError(
