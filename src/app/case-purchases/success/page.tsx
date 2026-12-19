@@ -1,3 +1,4 @@
+import SiteFooter from "@/app/_components/site-footer";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -14,9 +15,14 @@ export default async function PurchaseSuccess({ searchParams }: { searchParams: 
   if (error || !parent || !publishedCaseIsAvailable(parent)) notFound();
   const session = await createClient();
   const { data: { user }, error: authError } = await session.auth.getUser();
-  return <main className="mx-auto max-w-4xl px-6 py-16">
-    <h1 className="font-serif text-4xl">Case purchase status</h1>
-    <PurchaseControls caseId={parent.id} signedIn={Boolean(user && !authError)} success />
-    <Link href={`/cases/${encodeURIComponent(parent.slug)}`}>Return to the case →</Link>
-  </main>;
+  return (
+    <>
+      <main className="mx-auto max-w-4xl px-6 py-16">
+        <h1 className="font-serif text-4xl">Case purchase status</h1>
+        <PurchaseControls caseId={parent.id} signedIn={Boolean(user && !authError)} success />
+        <Link href={`/cases/${encodeURIComponent(parent.slug)}`}>Return to the case →</Link>
+      </main>
+      <SiteFooter isSignedIn={Boolean(user && !authError)} />
+    </>
+  );
 }

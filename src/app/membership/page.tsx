@@ -1,3 +1,4 @@
+import SiteFooter from "@/app/_components/site-footer";
 import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -196,6 +197,7 @@ export default async function MembershipPage({
           </Link>
         </section>
       </div>
+      <SiteFooter isSignedIn={Boolean(user)} />
     </main>
   );
 }

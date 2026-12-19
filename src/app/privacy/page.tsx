@@ -1,3 +1,4 @@
+import SiteFooter from "@/app/_components/site-footer";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -515,42 +516,7 @@ export default function PrivacyPage() {
         </div>
       </section>
 
-      <footer className="flex flex-col justify-between gap-6 border-t border-white/10 px-5 py-10 text-sm text-[#747b84] md:flex-row md:items-center md:px-10 lg:px-16">
-        <p className="m-0">
-          © {new Date().getFullYear()} Crime Recordings — A
-          Stabile USA Project
-        </p>
-
-        <nav className="flex flex-wrap gap-x-6 gap-y-3">
-          <Link
-            href="/"
-            className="transition hover:text-[#e1c58f]"
-          >
-            Home
-          </Link>
-
-          <Link
-            href="/cases"
-            className="transition hover:text-[#e1c58f]"
-          >
-            Cases
-          </Link>
-
-          <Link
-            href="/membership"
-            className="transition hover:text-[#e1c58f]"
-          >
-            Membership
-          </Link>
-
-          <Link
-            href="/privacy"
-            className="text-[#e1c58f]"
-          >
-            Privacy
-          </Link>
-        </nav>
-      </footer>
+      <SiteFooter currentPage="privacy" />
     </main>
   );
 }
