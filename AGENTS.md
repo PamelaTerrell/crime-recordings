@@ -30,3 +30,27 @@ Run the lightweight geometry smoke check documented in [README.md](README.md) wh
 - The Unsolved Cases section is permanently dedicated to Libby Bertha Terrell Nixon. Keep her full name and the approved memorial wording prominently on `/unsolved`, separate from the case listings.
 - When adding cases or redesigning the page, keep the memorial’s placement and prominence. Only an explicit request from the site owners authorizes changing the dedication.
 - Preserve Libby’s individual case page and genuine photograph.
+
+## Development and production releases
+
+- Begin from the current GitHub main branch and create a
+  dedicated feature branch for each approved change.
+- Preserve existing production functionality, authorization,
+  subscriber access, financial operations and protected media.
+- Use approved synthetic local configuration. Keep production
+  credentials and customer data out of ordinary development.
+- Run applicable regression tests, TypeScript, lint, production
+  builds and responsive browser checks before publication.
+- Review the complete feature diff and exclude credentials,
+  local configuration, generated files and unrelated changes.
+- Publish feature branches through GitHub pull requests.
+  Obtain explicit owner approval before merging into main.
+- Ordinary non-production Vercel builds are intentionally
+  skipped. Validate feature changes locally.
+- Allow the existing GitHub integration to deploy production
+  automatically from main. Manual source uploads require
+  separate explicit owner approval.
+- Verify deployment provenance, production availability,
+  affected functionality and known-good rollback availability.
+- Database migrations and production data changes require
+  separate explicit authorization.
