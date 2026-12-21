@@ -312,14 +312,11 @@ export default async function PublicCasePage({
   const photographLinks = caseContinuationLinks(caseItem.slug, "photographs");
   const documentLinks = caseContinuationLinks(caseItem.slug, "documents");
 
-  const publicRecordings = recordings.filter(
-    (recording) =>
-      recording.access_level === "public",
-  );
-
-  const memberRecordings = recordings.filter(
-    (recording) =>
-      recording.access_level === "member",
+  const showMembership = !subscriber && !documentVerificationFailed;
+  const showPurchaseOptions = purchaseCheckoutEnabled();
+  const publicRecordingsCount = recordings.filter((recording) => recording.access_level === "public").length;
+  const hasLockedRecordings = !hasCaseAccess && recordings.some(
+    (recording) => recording.access_level === "member",
   );
 
   const location =
@@ -336,7 +333,7 @@ export default async function PublicCasePage({
       <SiteHeader
         currentPage="cases"
         user={isAuthenticated ? { email: signedInEmail } : null}
-        showOffer={!subscriber && !documentVerificationFailed}
+        showOffer={showMembership}
         signInHref={signIn}
         intent={caseIntent ? { next: "case", caseIntent } : undefined}
       />
@@ -378,10 +375,49 @@ export default async function PublicCasePage({
                 : "documents"}
             </span>
           </div>
+
+          {showMembership && !showPurchaseOptions ? (
+            <aside
+              aria-label="Archive membership"
+              className="mt-5 grid items-center gap-3 border-l-2 border-[#c8a66a] bg-[#13181e] p-4 sm:px-6 lg:grid-cols-[1fr_18rem] lg:gap-8"
+            >
+              <div>
+                <h3 className="font-serif text-2xl leading-tight text-[#f4f1e9] sm:text-3xl">
+                  Explore beyond this case.
+                </h3>
+                <p className="mt-1 max-w-[72ch] text-sm leading-6 text-[#c0c4cb] sm:text-base">
+                  Access members-only recordings, photos and investigative files across
+                  our growing archive. New members-only releases are included. Download
+                  files where offered.
+                </p>
+              </div>
+              <div className="text-center">
+                <Link
+                  href={recordingLinks.membership}
+                  className="flex min-h-12 flex-wrap items-center justify-center gap-x-2 bg-[#c8a66a] px-2 py-2 text-sm font-bold text-[#111318]! hover:bg-[#e1c58f] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f]"
+                >
+                  <span>Become a Member</span>
+                  <span className="border-l border-black/30 pl-2">$2.99/month</span>
+                </Link>
+                <p className="mt-2 text-xs leading-5 text-[#b8bcc2]">
+                  Renews monthly. Cancel in My Account.
+                </p>
+              </div>
+            </aside>
+          ) : null}
         </div>
       </section>
 
-      {purchaseCheckoutEnabled() ? <div className="mx-auto max-w-[1500px] px-5"><PurchaseControls caseId={caseItem.id} signedIn={isAuthenticated} showcase={caseItem.recording_access_strategy === "fully_free"} /></div> : null}
+      {showPurchaseOptions && (
+        <div className="mx-auto max-w-[1500px] px-5">
+          <PurchaseControls
+            caseId={caseItem.id}
+            signedIn={isAuthenticated}
+            showcase={caseItem.recording_access_strategy === "fully_free"}
+            membershipHref={showMembership ? recordingLinks.membership : undefined}
+          />
+        </div>
+      )}
       <section id="case-recordings" className="scroll-mt-4 bg-[#0b0f14] px-5 py-10 md:px-10 md:py-12 lg:px-16 lg:py-14">
         <div className="mx-auto max-w-[1500px]">
           <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#e1c58f]">
@@ -392,38 +428,37 @@ export default async function PublicCasePage({
             Case recordings
           </h2>
 
-          {memberRecordings.length > 0 && !hasCaseAccess ? (
-            <div className="mt-5 max-w-4xl border-l border-[#c8a66a] pl-5">
-              <p className="text-base leading-7 text-[#b8bcc2]">
-                {publicRecordings.length > 0
-                  ? `${publicRecordings.length} ${
-                      publicRecordings.length === 1
-                        ? "recording is"
-                        : "recordings are"
-                    } available publicly. Additional recordings require a Crime Recordings membership.`
-                  : "The recordings in this case require a Crime Recordings membership."}
-              </p>
-
-              <div className="mt-4 flex flex-wrap gap-4 text-xs font-extrabold uppercase tracking-[0.1em]">
-                <Link
-                  href={recordingLinks.membership}
-                  className="text-[#e1c58f] transition hover:text-[#f4f1e9]"
-                >
-                  View membership →
-                </Link>
-
-                <Link
-                  href={isAuthenticated ? "/account" : recordingLinks.signIn}
-                  className="text-[#a8adb5] transition hover:text-[#f4f1e9]"
-                >
-                  {isAuthenticated ? "My Account →" : "Member sign in →"}
-                </Link>
-              </div>
+          {hasLockedRecordings && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 text-sm text-[#c0c4cb]">
+              <span>
+                {publicRecordingsCount > 0 && (
+                  <>{publicRecordingsCount} public {publicRecordingsCount === 1 ? "recording" : "recordings"} · </>
+                )}
+                {showPurchaseOptions || documentVerificationFailed
+                  ? "Restricted recordings"
+                  : publicRecordingsCount > 0
+                    ? "Membership required for the rest"
+                    : "Membership required"}
+              </span>
+              {documentVerificationFailed && (
+                <>
+                  <span>We couldn’t verify your access.</span>
+                  <Link href={recordingLinks.membership} className="inline-flex min-h-11 items-center text-[#e1c58f]">
+                    View membership →
+                  </Link>
+                </>
+              )}
+              <Link
+                href={isAuthenticated ? "/account" : recordingLinks.signIn}
+                className="inline-flex min-h-11 items-center text-[#e1c58f] hover:underline"
+              >
+                {isAuthenticated ? "My Account →" : "Member sign in →"}
+              </Link>
             </div>
-          ) : null}
+          )}
 
           {recordings.length > 0 ? (
-            <div className="mt-8 grid gap-7">
+            <div className={hasLockedRecordings ? "mt-3 grid gap-7" : "mt-8 grid gap-7"}>
               {recordings.map(
                 (recording, index) => {
                   const formattedDuration =

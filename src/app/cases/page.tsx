@@ -622,9 +622,15 @@ export default async function CasesArchivePage({
           <div className="mt-7 grid gap-10 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
             <div>
               <p className="m-0 max-w-4xl text-base leading-8 text-[#b8bcc2] md:text-lg">
-                Explore documented criminal cases through original interviews, interrogations,
-                dispatch calls, body-camera footage, courtroom recordings, crime-scene images,
-                investigative documents, and other public-record media.
+                {hasActiveMembership || membershipVerificationFailed ? (
+                  <>Explore documented criminal cases through original interviews, interrogations,
+                    dispatch calls, body-camera footage, courtroom recordings, crime-scene images,
+                    investigative documents, and other public-record media.</>
+                ) : (
+                  <>Explore selected records for free. Join to access members-only recordings,
+                    photographs and investigative documents across the archive, including new
+                    releases. Download files where offered.</>
+                )}
               </p>
 
               <div className="mt-5">
@@ -643,9 +649,7 @@ export default async function CasesArchivePage({
                       ? "Member Access Active · My Account"
                       : membershipVerificationFailed
                         ? "Check My Account"
-                        : isSignedIn
-                          ? "Become a Member — $2.99/month"
-                          : "Explore Membership — $2.99/month"}
+                        : "Become a Member — $2.99/month"}
                 </Link>
               </div>
             </div>
