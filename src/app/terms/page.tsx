@@ -1,7 +1,6 @@
+import SiteHeader from "@/app/_components/site-header";
 import SiteFooter from "@/app/_components/site-footer";
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Terms of Service | Crime Recordings",
@@ -18,44 +17,7 @@ const SUPPORT_EMAIL = "support@crimerecordings.com";
 export default function TermsPage() {
   return (
     <main className="min-h-screen bg-[#080b0f] text-[#f4f1e9]">
-      <header className="flex min-h-24 flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-white/10 px-5 py-5 md:px-10 lg:px-16">
-        <Link href="/" aria-label="Crime Recordings home">
-          <Image
-            src="/crime-recordings-logo.png"
-            alt="Crime Recordings"
-            width={210}
-            height={140}
-            priority
-            className="h-auto w-40 md:w-52"
-          />
-        </Link>
-
-        <nav
-          className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3 text-xs font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]"
-          aria-label="Terms page navigation"
-        >
-          <Link
-            href="/cases"
-            className="transition hover:text-[#e1c58f]"
-          >
-            Case Archive
-          </Link>
-
-          <Link
-            href="/membership"
-            className="transition hover:text-[#e1c58f]"
-          >
-            Membership
-          </Link>
-
-          <Link
-            href="/account"
-            className="transition hover:text-[#e1c58f]"
-          >
-            My Account
-          </Link>
-        </nav>
-      </header>
+      <SiteHeader />
 
       <section className="border-b border-white/10 px-5 py-20 md:px-10 lg:px-16 lg:py-28">
         <div className="mx-auto max-w-[1400px]">

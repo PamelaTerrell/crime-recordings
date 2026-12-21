@@ -1,7 +1,7 @@
+import SiteHeader from "@/app/_components/site-header";
 import SiteFooter from "@/app/_components/site-footer";
 import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { hasVerifiedAdministrator } from "@/lib/admin-content-access";
-import AccountNavigation from "@/app/_components/account-navigation";
 import { documentSubscriptionEligibility } from "@/lib/case-document-access";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -600,37 +600,12 @@ export default async function CasesArchivePage({
   return (
     <main className="min-h-screen bg-[#080b0f] text-[#f4f1e9]">
       {/* HEADER */}
-      <header className="public-page-header flex min-h-20 items-center justify-between gap-6 border-b border-white/10 px-5 py-4 md:px-10 lg:px-16">
-        <Link
-          href="/"
-          className="font-serif text-2xl font-medium tracking-tight text-[#f4f1e9]"
-        >
-          Crime Recordings
-        </Link>
-
-        <nav
-          className="public-page-nav flex items-center gap-5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]"
-          aria-label="Primary navigation"
-        >
-          <Link
-            href="/cases"
-            className="text-[#e1c58f]"
-          >
-            Cases
-          </Link>
-
-          {user ? (
-            <AccountNavigation email={user.email} intent={{ next: "/cases" }} />
-          ) : (
-            <Link
-              href="/login"
-              className="transition hover:text-[#e1c58f]"
-            >
-              Sign in
-            </Link>
-          )}
-        </nav>
-      </header>
+      <SiteHeader
+        currentPage="cases"
+        user={user}
+        showOffer={!hasActiveMembership && !membershipVerificationFailed}
+        intent={{ next: "/cases" }}
+      />
 
       {/* ARCHIVE HERO */}
       <section className="border-b border-white/10 px-5 py-12 md:px-10 md:py-14 lg:px-16 lg:py-16">

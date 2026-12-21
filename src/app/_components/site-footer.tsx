@@ -10,7 +10,7 @@ export default function SiteFooter({
   currentPage?: "privacy" | "terms";
 }) {
   return (
-    <footer className="site-footer">
+    <footer className="site-footer items-center!">
       <div className="footer-brand">
         <Image
           src="/crime-recordings-logo.png"
@@ -93,17 +93,6 @@ export default function SiteFooter({
             CrimeRecordings.com documents original
             public-record material from criminal cases.
           </p>
-        </div>
-
-        {/* Veteran-owned crest */}
-        <div className="mt-0 flex justify-center md:justify-end">
-          <Image
-            src="/images/veteran-owned-crest.png"
-            alt="Proudly Veteran-Owned Business"
-            width={130}
-            height={88}
-            className="h-auto w-[130px] object-contain"
-          />
         </div>
       </div>
     </footer>

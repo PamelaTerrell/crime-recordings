@@ -22,7 +22,9 @@
 }
 
 .skipLink {
-  position: absolute;
+  position: fixed;
+  top: 0;
+  left: 0;
   z-index: 30;
   width: 1px;
   height: 1px;
@@ -34,8 +36,6 @@
 }
 
 .skipLink:focus-visible {
-  position: relative;
-  display: block;
   width: fit-content;
   max-width: calc(100% - 24px);
   height: auto;
@@ -54,7 +54,6 @@
 
 .heroTopline,
 .heroBottom,
-.leadershipIntro,
 .closing > div {
   display: flex;
   justify-content: space-between;
@@ -64,10 +63,7 @@
 .heroTopline { align-items: center; }
 
 .eyebrow,
-.archiveMark,
-.portraitLabel,
-.portraitFootnote,
-.founderRole {
+.archiveMark {
   font-size: 10px;
   font-weight: 700;
   line-height: 1.8;
@@ -140,51 +136,42 @@
   background: #0c1015;
 }
 
-.leadershipIntro { align-items: flex-end; margin-bottom: 48px; }
-.leadershipIntro > p { max-width: 330px; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.85; }
-.founderGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; }
-.founder { min-width: 0; }
+.founder {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 90px;
+}
 
 .portrait {
-  position: relative;
-  width: 75%;
-  margin-inline: auto;
-  aspect-ratio: 4 / 5;
-  overflow: hidden;
-  background: #14191e;
+  display: block;
+  justify-self: center;
+  width: min(100%, 352px);
+  height: auto;
+  border: 1px solid #c8a66a59;
+  padding: 7px;
 }
 
-.photo { object-fit: contain; object-position: center; }
-
-/* Michael's square source has an embedded inset border; trim it in display only. */
-.insetPhoto {
-  object-fit: cover;
-  transform: scale(1.11);
-  transform-origin: center;
+.founderCopy { max-width: 570px; }
+.founderCopy .eyebrow { margin-bottom: 14px; }
+.founderCopy h2 {
+  margin: 0;
+  font-size: clamp(36px, 4vw, 56px);
+  line-height: 1.12;
+  letter-spacing: -0.035em;
 }
 
-.monogram {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  padding: 30px;
-  background:
-    linear-gradient(120deg, #c8a66a05, transparent 60%),
-    linear-gradient(145deg, #1c2229, #11161c);
+.founderRole {
+  margin: 12px 0 0;
+  padding-bottom: 22px;
+  border-bottom: 1px solid #c8a66a47;
+  color: var(--accent-light);
+  font-size: clamp(15px, 1.4vw, 18px);
+  line-height: 1.5;
+  text-wrap: balance;
 }
 
-.monogram::before { position: absolute; inset: 15px; border: 1px solid #c8a66a29; content: ""; }
-.portraitLabel,
-.portraitFootnote { color: #c1ac88; font-size: 9px; }
-.initials { color: #c8a66a; font-family: Georgia, serif; font-size: clamp(60px, 9vw, 120px); font-weight: 400; line-height: 1; letter-spacing: -0.05em; }
-.founderCopy { padding-top: 24px; }
-.founderRole { margin: 0 0 12px; color: var(--accent-light); font-size: 10px; letter-spacing: 0.1em; }
-.founder h3 { margin: 0; font-size: clamp(28px, 3vw, 40px); line-height: 1.2; letter-spacing: -0.03em; }
-.founderFocus { margin: 16px 0 0; color: #c3c7cd; font-size: 12px; letter-spacing: 0.025em; }
-.biography { margin: 22px 0 0; }
+.biography { margin: 18px 0 0; }
 
 .contact { scroll-margin-top: 30px; }
 .contactIntro { max-width: 380px; margin: 26px 0; }
@@ -219,7 +206,7 @@
 @media (max-width: 1000px) {
   .container { width: calc(100% - 64px); }
   .section { gap: 48px; }
-  .founderGrid { gap: 32px; }
+  .founder { gap: 40px; grid-template-columns: 34% 1fr; }
 }
 
 @media (max-width: 720px) {
@@ -228,22 +215,13 @@
   .archiveMark { display: none; }
   .headline { margin: 34px 0 28px; font-size: clamp(38px, 8.3vw, 60px); }
   .heroBottom,
-  .leadershipIntro,
   .closing > div { flex-direction: column; align-items: flex-start; gap: 26px; }
   .introduction { font-size: 16px; }
   .section { grid-template-columns: minmax(0, 1fr); gap: 30px; padding-block: 60px; }
   .sectionIntro h2 { font-size: 34px; }
   .leadership { padding-block: 60px; }
-  .leadershipIntro { margin-bottom: 36px; }
-  .founderGrid { grid-template-columns: minmax(0, 1fr); gap: 48px; }
-  .portrait { aspect-ratio: 4 / 5; }
-  .initials { font-size: clamp(70px, 18vw, 120px); }
-  .founderCopy { padding-top: 20px; }
-  .founder h3 { font-size: 34px; }
+  .founder { grid-template-columns: minmax(0, 1fr); gap: 30px; }
+  .founderCopy { justify-self: center; }
   .email { font-size: clamp(15px, 4.3vw, 22px); }
   .contact { gap: 40px; }
-}
-
-@media (max-width: 360px) {
-  .founderRole { min-height: 2lh; }
 }

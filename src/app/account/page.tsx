@@ -1,8 +1,8 @@
+import SiteHeader from "@/app/_components/site-header";
 import SiteFooter from "@/app/_components/site-footer";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import SwitchAccount from "@/app/_components/switch-account";
 import { signOut } from "@/app/login/actions";
 import { documentSubscriptionEligibility } from "@/lib/case-document-access";
 import { createClient } from "@/lib/supabase/server";
@@ -107,6 +107,7 @@ export default async function AccountPage({ searchParams }: {
 
   return (
     <>
+      <SiteHeader currentPage="account" user={user} showOffer={!activeMembership && !subscriptionError} />
       <main className="account-page">
         <section className="account-card">
           <Link href="/">
@@ -223,7 +224,6 @@ export default async function AccountPage({ searchParams }: {
           )}
 
           <div className="account-actions">
-            <SwitchAccount />
             {role?.role === "researcher" && (
               <Link href="/auth/mfa" className="admin-primary-link">Verify staff access</Link>
             )}

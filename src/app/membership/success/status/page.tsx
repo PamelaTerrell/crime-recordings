@@ -1,9 +1,9 @@
+import SiteHeader from "@/app/_components/site-header";
 import SiteFooter from "@/app/_components/site-footer";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import AccountNavigation from "@/app/_components/account-navigation";
 import { stripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -56,12 +56,12 @@ export default async function MembershipStatusPage() {
 
   return (
     <main className="flex min-h-screen flex-col bg-[#080b0f] text-[#f4f1e9]">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-5 md:px-10">
-        <Link href="/" className="font-serif text-2xl font-medium">Crime Recordings</Link>
-        <nav className="public-page-nav" aria-label="Account navigation">
-          <AccountNavigation email={user.email} intent={caseIntent ? { next: "case", caseIntent } : undefined} />
-        </nav>
-      </header>
+      <SiteHeader
+        currentPage="membership"
+        user={user}
+        showOffer={false}
+        intent={caseIntent ? { next: "case", caseIntent } : undefined}
+      />
 
       <section className="flex flex-1 items-center justify-center px-5 py-8 md:py-16">
         <div className="w-full max-w-2xl border border-[#c8a66a]/40 bg-[#10151b] p-5 text-center sm:p-10">

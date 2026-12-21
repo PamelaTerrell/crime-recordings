@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { existsSync } from "node:fs";
-import path from "node:path";
 import SiteHeader from "../_components/site-header";
 import SiteFooter from "../_components/site-footer";
 import styles from "./about.module.css";
 
 const description =
-  "Meet the co-founders of Crime Recordings, learn about our public-records-based true-crime archive, and contact us about records, membership, or technical support.";
+  "Learn how Crime Recordings preserves original criminal case records, meet founder Pamela J. Terrell, and contact us about records, membership or technical support.";
 
 export const metadata: Metadata = {
   title: "About & Contact",
@@ -29,32 +27,11 @@ export const metadata: Metadata = {
   },
 };
 
-const founders = [
-  {
-    name: "Michael Stabile",
-    initials: "MS",
-    role: "Co-Founder, President & CEO",
-    focus: "Editorial Direction & Storytelling",
-    portrait: "michael-stabile.jpeg",
-    biography:
-      "Michael Stabile is a three-time Emmy Award-winning writer and filmmaker, U.S. Navy veteran, and experienced true crime producer. Before co-founding Crime Recordings, he served as Senior Producer for one of the world's most popular true crime podcasts, helping bring compelling, meticulously researched criminal cases to a global audience.\n\nDrawing on years of experience in investigative storytelling, screenwriting, and film production, Michael founded Crime Recordings with a vision of giving the public unprecedented access to the real evidence, recordings, and investigative materials behind true crime cases. He oversees the company's editorial direction, content development, and long-term creative strategy.",
-  },
-  {
-    name: "Pamela J. Terrell",
-    initials: "PJT",
-    role: "Co-Founder & Chief Technology Officer",
-    focus: "Technology & digital preservation",
-    portrait: "pamela-j-terrell.jpeg",
-    biography:
-      "Pamela leads the platform’s technology, development, security, digital archives, membership infrastructure, and technical operations. Her background in sociology informs an approach grounded in understanding people, circumstances, and documented events, connecting thoughtful presentation with the systems that support the archive.",
-  },
-];
-
 const inquiries = [
   ["01", "Case materials & records", "Questions about source materials, public records, and the cases in our archive."],
   ["02", "Membership & accounts", "Help with membership, account access, and finding your way around the archive."],
   ["03", "Technical support", "Let us know about playback difficulties, broken links, or other website issues."],
-  ["04", "General correspondence", "Ideas, questions, and other correspondence for the Crime Recordings team."],
+  ["04", "General correspondence", "Ideas, questions, and other correspondence about Crime Recordings."],
 ];
 
 export default function AboutPage() {
@@ -67,7 +44,7 @@ export default function AboutPage() {
           <div className={styles.container}>
             <div className={styles.heroTopline}>
               <p className={styles.eyebrow}>About Crime Recordings</p>
-              <span className={styles.archiveMark}>The people behind the archive</span>
+              <span className={styles.archiveMark}>Independent public records archive</span>
             </div>
             <h1 id="about-heading" className={styles.headline}>
               The original record.<br />
@@ -93,8 +70,8 @@ export default function AboutPage() {
           </div>
           <div className={styles.purposeCopy}>
             <p className={styles.lead}>
-              CrimeRecordings.com is a public-records-based true-crime archive
-              built around original investigative material.
+              Crime Recordings preserves original criminal case materials for
+              education, research and historical study.
             </p>
             <p>
               The archive features police interviews, interrogations, emergency
@@ -120,52 +97,35 @@ export default function AboutPage() {
         </section>
 
         <section className={styles.leadership} aria-labelledby="leadership-heading">
-          <div className={styles.container}>
-            <div className={styles.leadershipIntro}>
-              <div className={styles.sectionIntro}>
-                <p className={styles.eyebrow}>02 / Our leadership</p>
-                <h2 id="leadership-heading">Two founders.<br />One considered archive.</h2>
-              </div>
-              <p>
-                Editorial insight and technical stewardship, brought together
-                through complementary co-founder leadership.
+          <div className={`${styles.container} ${styles.founder}`}>
+            <Image
+              src="/images/team/pamela-j-terrell.jpeg"
+              alt="Portrait of Pamela J. Terrell"
+              width={792}
+              height={994}
+              sizes="(max-width: 400px) calc(100vw - 48px), (max-width: 720px) 352px, (max-width: 1100px) 32vw, 352px"
+              className={styles.portrait}
+            />
+            <div className={styles.founderCopy}>
+              <p className={styles.eyebrow}>02 / Leadership</p>
+              <h2 id="leadership-heading">Pamela J. Terrell</h2>
+              <p className={styles.founderRole}>Founder &amp; Chief Technology Officer (CTO)</p>
+              <p className={styles.biography}>
+                Pamela founded Crime Recordings to make original case records
+                easier to find, study and preserve. She develops the software
+                that powers the archive and manages its day-to-day operations.
               </p>
-            </div>
-            <div className={styles.founderGrid}>
-              {founders.map((founder) => {
-                const photoPath = `/images/team/${founder.portrait}`;
-                const hasPhoto = existsSync(path.join(process.cwd(), "public", photoPath));
-
-                return (
-                  <article className={styles.founder} key={founder.name}>
-                    <div className={styles.portrait}>
-                      {hasPhoto ? (
-                        <Image
-                          src={photoPath}
-                          alt={`Portrait of ${founder.name}, ${founder.role}`}
-                          fill
-                          sizes="(max-width: 720px) calc(75vw - 36px), (max-width: 1000px) calc(37.5vw - 36px), (max-width: 1312px) calc(37.5vw - 60px), 432px"
-                          className={`${styles.photo} ${founder.portrait === "michael-stabile.jpeg" ? styles.insetPhoto : ""}`}
-                        />
-                      ) : (
-                        <div className={styles.monogram} aria-hidden="true">
-                          <span className={styles.portraitLabel}>Crime Recordings</span>
-                          <span className={styles.initials}>{founder.initials}</span>
-                          <span className={styles.portraitFootnote}>Co-Founder</span>
-                        </div>
-                      )}
-                    </div>
-                    <div className={styles.founderCopy}>
-                      <p className={styles.founderRole}>{founder.role}</p>
-                      <h3>{founder.name}</h3>
-                      <p className={styles.founderFocus}>{founder.focus}</p>
-                      {founder.biography.split("\n\n").map((paragraph) => (
-                        <p className={styles.biography} key={paragraph}>{paragraph}</p>
-                      ))}
-                    </div>
-                  </article>
-                );
-              })}
+              <p className={styles.biography}>
+                Her work begins with public records research. She requests
+                materials from agencies and organizes recordings, photographs
+                and documents by case so readers can trace events back to
+                their sources.
+              </p>
+              <p className={styles.biography}>
+                As the collection grows, Pamela continues to build tools that
+                help students, researchers and the public explore these records
+                and understand their historical context.
+              </p>
             </div>
           </div>
         </section>
@@ -173,10 +133,10 @@ export default function AboutPage() {
         <section id="contact" className={`${styles.section} ${styles.container} ${styles.contact}`} aria-labelledby="contact-heading">
           <div className={styles.sectionIntro}>
             <p className={styles.eyebrow}>03 / Contact us</p>
-            <h2 id="contact-heading">A direct line<br />to the team.</h2>
+            <h2 id="contact-heading">Get in touch.</h2>
             <p className={styles.contactIntro}>
               For questions about the archive, your membership, or the website,
-              write to the Crime Recordings team.
+              write to Crime Recordings.
             </p>
             <a
               className={styles.email}
