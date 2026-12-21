@@ -1,3 +1,4 @@
+import SiteHeader from "@/app/_components/site-header";
 import SiteFooter from "@/app/_components/site-footer";
 import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import type { Metadata } from "next";
@@ -8,7 +9,6 @@ import { canResumeCheckout, checkoutIntentCookie, getCheckoutIntent, loadOwnedCh
 import { createClient } from "@/lib/supabase/server";
 import { loadDocumentMembership } from "@/lib/case-document-access";
 import { signOut } from "@/app/login/actions";
-import AccountNavigation from "@/app/_components/account-navigation";
 import CheckoutButton from "./checkout-button";
 
 export const metadata: Metadata = {
@@ -79,27 +79,18 @@ export default async function MembershipPage({
 
   return (
     <main className="min-h-screen bg-[#080b0f] text-[#f4f1e9]">
-      <header className="public-page-header flex min-h-24 items-center justify-between gap-6 border-b border-white/10 px-5 py-5 md:px-10 lg:px-16">
-        <Link href="/" className="font-serif text-2xl font-medium tracking-tight">
-          Crime Recordings
-        </Link>
-        <nav
-          aria-label="Primary navigation"
-          className="public-page-nav flex items-center gap-5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]"
-        >
-          <Link href="/cases">Cases</Link>
-          {user ? (
-            <>
-              <AccountNavigation email={user.email} intent={{ next: "/membership", caseIntent }} />
-              <form action={signOut}>
-                <button type="submit" className="cursor-pointer">Sign out</button>
-              </form>
-            </>
-          ) : (
-            <Link href={signInUrl}>Sign in</Link>
-          )}
-        </nav>
-      </header>
+      <SiteHeader
+        currentPage="membership"
+        user={user}
+        showOffer={!activeMembership && !verificationFailed}
+        signInHref={signInUrl}
+        intent={{ next: "/membership", caseIntent }}
+      />
+      {user && (
+        <form action={signOut} className="mt-3 flex justify-end px-5 md:px-10 lg:px-16">
+          <button type="submit" className="account-switch-button">Sign out</button>
+        </form>
+      )}
 
       <div className="mx-auto max-w-[1192px] px-5 md:px-10 lg:px-16">
         {canceled && (

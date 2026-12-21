@@ -9,10 +9,6 @@
   outline: 3px solid var(--accent-light);
   outline-offset: 4px;
 }
-.home header { padding-inline: var(--gutter); }
-.home header > a { flex-shrink: 0; display: inline-flex; min-height: 44px; align-items: center; }
-.home header nav { column-gap: clamp(12px, 2vw, 34px); }
-.home header nav > a[href="/membership"] { color: var(--accent-light); }
 .wrap, .info, .stats { margin-inline: var(--gutter); }
 .home section p { color: #bcc0c6; line-height: 1.7; }
 .home :is(h1,h2,h3) {
@@ -168,18 +164,11 @@
 .info h2 { font-size: 1.8rem; }
 .home .info p { font-size: .95rem; }
 @media (max-width: 1050px) {
-  .home header { flex-direction: column; gap: 6px; }
-  .home header nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 20px; }
-  .home header nav > a { padding: 0; background: none; border: none; }
   .picks { grid-template-columns: 1fr; gap: 28px; }
   .portrait img { width: min(42%,220px); }
   .hero .reels { object-position: 54% center; }
 }
 @media (max-width: 700px) {
-  .home header { padding: 12px 14px 5px; }
-  .home header > a { font-size: 1.85rem; }
-  .home header nav { gap: 0 14px; font-size: .8rem; text-transform: none; letter-spacing: 0; }
-  .home header nav > a { font-size: inherit; }
   .hero { padding-block: 28px 35px; }
   .hero .reels,.hero::after { width: 100%; height: clamp(240px, 70vw, 365px); }
   .hero .reels { object-position: right 37%; }
@@ -226,7 +215,6 @@
   .home .caption p { font-size: .875rem; }
 }
 @media (max-width: 700px) and (max-height: 680px) {
-  .home header { padding-block: 5px 2px; gap: 0; }
   .hero { padding-block: 18px 28px; }
   .hero .wrap { gap: 17px; }
   .player button { align-items: flex-start; }

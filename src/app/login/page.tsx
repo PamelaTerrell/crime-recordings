@@ -1,3 +1,4 @@
+import SiteHeader from "@/app/_components/site-header";
 import SiteFooter from "@/app/_components/site-footer";
 import Image from "next/image";
 import Link from "next/link";
@@ -45,6 +46,7 @@ export default async function LoginPage({
 
   return (
     <>
+      <SiteHeader currentPage="login" user={null} showOffer />
       <main className="auth-page">
         <section className="auth-card">
           <Link href="/" className="auth-logo-link">

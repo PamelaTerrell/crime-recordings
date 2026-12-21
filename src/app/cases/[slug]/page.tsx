@@ -1,3 +1,4 @@
+import SiteHeader from "@/app/_components/site-header";
 import SiteFooter from "@/app/_components/site-footer";
 import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import EvidenceDownloadLink from "./evidence-download-link";
@@ -15,7 +16,6 @@ import PublicMediaPlayer from "./public-media-player";
 import { caseContinuationLinks, parseCaseIntent, signInHref } from "@/lib/continuation";
 import CaseImageGallery from "./case-image-gallery";
 import CaseDocuments from "./case-documents";
-import AccountNavigation from "@/app/_components/account-navigation";
 import { loadPublishedCaseVisualCounts } from "@/lib/case-image-count";
 
 type PublicCasePageProps = {
@@ -141,11 +141,14 @@ async function getPublishedCase(slug: string) {
     throw new Error("Unable to load case documents.");
   }
 
+  let subscriber = false;
   let hasCaseAccess = false;
   let documentVerificationFailed = Boolean(userError && !isAuthSessionMissingError(userError));
   if (user) {
     try {
-      hasCaseAccess = (await loadCaseAccess(supabase, supabaseAdmin, caseItem)).eligible;
+      const access = await loadCaseAccess(supabase, supabaseAdmin, caseItem);
+      hasCaseAccess = access.eligible;
+      subscriber = access.source === "subscription" || access.source === "admin";
     } catch {
       documentVerificationFailed = true;
     }
@@ -170,6 +173,7 @@ async function getPublishedCase(slug: string) {
           description: null, source_name: null, source_reference: null }),
     isAuthenticated: Boolean(user),
     signedInEmail: user?.email,
+    subscriber,
     hasCaseAccess,
     documentVerificationFailed,
   };
@@ -295,6 +299,7 @@ export default async function PublicCasePage({
     documents,
     isAuthenticated,
     signedInEmail,
+    subscriber,
     hasCaseAccess,
     documentVerificationFailed,
     publishedImageCount,
@@ -328,34 +333,13 @@ export default async function PublicCasePage({
 
   return (
     <main className="min-h-screen bg-[#080b0f] text-[#f4f1e9]">
-      <header className="public-page-header flex min-h-20 items-center justify-between gap-6 border-b border-white/10 px-5 py-4 md:px-10 lg:px-16">
-        <Link
-          href="/"
-          className="font-serif text-2xl font-medium tracking-tight text-[#f4f1e9]"
-        >
-          Crime Recordings
-        </Link>
-
-        <nav aria-label="Primary navigation" className="public-page-nav flex items-center gap-5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#a8adb5]">
-          <Link
-            href="/cases"
-            className="transition hover:text-[#e1c58f]"
-          >
-            Cases
-          </Link>
-
-          {isAuthenticated ? (
-            <AccountNavigation email={signedInEmail} intent={caseIntent ? { next: "case", caseIntent } : undefined} />
-          ) : (
-            <Link
-              href={signIn}
-              className="transition hover:text-[#e1c58f]"
-            >
-              Sign in
-            </Link>
-          )}
-        </nav>
-      </header>
+      <SiteHeader
+        currentPage="cases"
+        user={isAuthenticated ? { email: signedInEmail } : null}
+        showOffer={!subscriber && !documentVerificationFailed}
+        signInHref={signIn}
+        intent={caseIntent ? { next: "case", caseIntent } : undefined}
+      />
 
       <section className="border-b border-white/10 px-5 pb-8 pt-10 md:px-10 md:pb-10 md:pt-12 lg:px-16">
         <div className="mx-auto max-w-[1500px]">

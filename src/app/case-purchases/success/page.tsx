@@ -1,3 +1,4 @@
+import SiteHeader from "@/app/_components/site-header";
 import SiteFooter from "@/app/_components/site-footer";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,6 +18,7 @@ export default async function PurchaseSuccess({ searchParams }: { searchParams: 
   const { data: { user }, error: authError } = await session.auth.getUser();
   return (
     <>
+      <SiteHeader user={authError ? null : user} showOffer={!user && !authError} />
       <main className="mx-auto max-w-4xl px-6 py-16">
         <h1 className="font-serif text-4xl">Case purchase status</h1>
         <PurchaseControls caseId={parent.id} signedIn={Boolean(user && !authError)} success />

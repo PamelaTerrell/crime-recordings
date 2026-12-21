@@ -41,7 +41,7 @@ export default function CareersPage() {
     <>
       <a
         href="#careers-main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:bg-[#e1c58f] focus:px-4 focus:py-3 focus:text-[#111318]!"
+        className="fixed left-4 top-4 z-30 -translate-y-[200%] bg-[#e1c58f] px-4 py-3 text-[#111318]! focus-visible:translate-y-0"
       >
         Skip to content
       </a>

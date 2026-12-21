@@ -90,7 +90,7 @@ function fixture(options = {}) {
     "@/lib/case-purchase": { purchaseCheckoutEnabled: () => false },
     "@/app/case-purchases/purchase-controls": { __esModule: true, default: () => null },
     "@/app/_components/site-footer": { __esModule: true, default: () => null },
-    "@/app/_components/account-navigation": { __esModule: true, default: () => null },
+    "@/app/_components/site-header": { __esModule: true, default: () => null },
     "server-only": {},
     "@/lib/continuation": continuation,
     "@/lib/case-document-access": access,
