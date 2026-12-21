@@ -25,6 +25,7 @@ const features = [
   "Case photographs",
   "Investigative and case documents",
   "New members-only materials as they are published",
+  "Personal downloads wherever a Download option is provided",
 ];
 
 const primaryAction =
@@ -106,10 +107,12 @@ export default async function MembershipPage({
               Crime Recordings Membership
             </p>
             <h1 className="m-0 max-w-[13ch] font-serif text-[clamp(2.5rem,7vw,5.5rem)] font-medium leading-[0.98] tracking-[-0.045em]">
-              Go Beyond the Headlines.
+              One membership. Many cases.
             </h1>
             <p className="mt-3 max-w-[42ch] text-base leading-6 text-[#c0c4cb] sm:mt-5 sm:text-lg sm:leading-7">
-              Explore original public-record materials from real criminal investigations.
+              Explore members-only police interviews, body-camera footage,
+              photographs and investigative documents across our growing archive.
+              New members-only materials are included as they’re published.
             </p>
           </div>
 

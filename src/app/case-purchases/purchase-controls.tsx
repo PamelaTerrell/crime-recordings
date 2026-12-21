@@ -13,7 +13,15 @@ const messages: Record<string, string> = {
   expired: "The previous checkout expired without confirmed access. You may start a new checkout.",
   not_purchased: "This case has not been purchased.",
 };
-export default function PurchaseControls({ caseId, signedIn, success = false, showcase = false }: { caseId: string; signedIn: boolean; success?: boolean; showcase?: boolean }) {
+export default function PurchaseControls({
+  caseId, signedIn, success = false, showcase = false, membershipHref,
+}: {
+  caseId: string;
+  signedIn: boolean;
+  success?: boolean;
+  showcase?: boolean;
+  membershipHref?: string;
+}) {
   const [result, setResult] = useState<Result>({});
   const [busy, setBusy] = useState(false);
   async function perform(action: "checkout" | "status" | "recover") {
@@ -47,7 +55,7 @@ export default function PurchaseControls({ caseId, signedIn, success = false, sh
   const needsHelp = pending || success || Boolean(result.error) || result.state === "suspended";
   return (
     <section className={styles.card} aria-label="One-time case purchase">
-      <div className={styles.offer}>
+      <div className={styles.offer} style={membershipHref ? undefined : { gridColumn: "1 / -1" }}>
         <p className={styles.eyebrow}>{owned ? "Your case archive" : "One-time case access"}</p>
         <h2 className={styles.heading}>{owned ? "You have permanent case access." : "Unlock this case for $14.99"}</h2>
         <p className={styles.description}>
@@ -57,7 +65,7 @@ export default function PurchaseControls({ caseId, signedIn, success = false, sh
         </p>
         <p className={styles.terms}>Ongoing access to this case, subject to our <Link href="/terms">access terms</Link>. $14.99 total, including applicable sales tax.</p>
         {showcase ? <p className={styles.notice}>This case is currently the free showcase. No purchase is needed for current public access.</p> : null}
-        {success ? <p className={styles.notice}>Your return from checkout does not confirm payment. Access unlocks only after verified payment.</p> : null}
+        {success ? <p className={styles.notice}>This one-time purchase is separate from the $2.99/month membership. Your return from checkout does not confirm payment. Access unlocks only after verified payment.</p> : null}
         {result.state && result.state !== "not_purchased" ? <p role="status" className={styles.status}>{messages[result.state] ?? "Checkout is ready."}</p> : null}
         {result.reviewRequired ? <p className={styles.notice}>A partial refund is awaiting review; it has not automatically revoked access.</p> : null}
         {result.error ? <p role="alert" className={styles.error}>{result.error}</p> : null}
@@ -81,14 +89,16 @@ export default function PurchaseControls({ caseId, signedIn, success = false, sh
           </details>
         ) : null}
       </div>
-      <aside className={styles.membership} aria-label="Full archive membership alternative">
-        <p className={styles.eyebrow}>Explore beyond this case</p>
-        <h3>Full archive membership</h3>
-        <p className={styles.monthly}>$2.99<span>/month</span></p>
-        <p>Prefer the complete archive? Membership gives you access across published members-only cases while your membership is active.</p>
-        <Link className={styles.membershipLink} href="/membership">Explore membership <span aria-hidden="true">→</span></Link>
-        <p className={styles.membershipNote}>A separate monthly subscription. Members may also purchase individual case access.</p>
-      </aside>
+      {membershipHref && (
+        <aside className={styles.membership} aria-label="Archive membership alternative">
+          <p className={styles.eyebrow}>Explore beyond this case</p>
+          <h3>Archive membership</h3>
+          <p className={styles.monthly}>$2.99<span>/month</span></p>
+          <p>Access members-only recordings, photographs and documents across the archive while subscribed, including new releases. Download files where offered.</p>
+          <Link className={styles.membershipLink} href={membershipHref}>Become a Member <span aria-hidden="true">→</span></Link>
+          <p>Separate from the one-time case purchase. Renews monthly until canceled. Cancel in My Account.</p>
+        </aside>
+      )}
     </section>
   );
 }
