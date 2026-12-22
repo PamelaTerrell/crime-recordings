@@ -2,6 +2,65 @@
 import Image from "next/image";
 import Link from "next/link";
 
+const mediaPartners: readonly {
+  name: string;
+  channel: string;
+}[] = [
+  {
+    name: "Crime Without Borders",
+    channel: "https://www.youtube.com/@CrimeWithoutBorders-e8e",
+  },
+];
+
+function IndependentMediaPartners() {
+  if (!mediaPartners.length) return null;
+
+  return (
+    <section
+      id="independent-media-partners"
+      aria-labelledby="media-partners-heading"
+      className="border-t border-[#c8a66a]/30 pt-5"
+    >
+      <h2
+        id="media-partners-heading"
+        className="font-sans! text-xs! font-bold! tracking-[0.14em]! text-[#e1c58f] uppercase"
+      >
+        Independent Media Partners
+      </h2>
+      <ul className="my-3 flex flex-wrap justify-center gap-x-8 gap-y-4 min-[721px]:justify-start">
+        {mediaPartners.map(({ name, channel }) => (
+          <li key={channel} className="min-w-0">
+            <a
+              href={channel}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex min-h-11 items-center text-center min-[721px]:text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f]"
+            >
+              <span>
+                <span className="block font-serif text-xl leading-tight text-[#f4f1e9] group-hover:text-[#e1c58f]">
+                  {name}
+                </span>
+                <span className="mt-1 inline-flex items-center gap-2 text-xs font-medium text-[#e1c58f] group-hover:underline">
+                  <svg aria-hidden="true" width="18" height="13" viewBox="0 0 18 13" fill="currentColor">
+                    <rect width="18" height="13" rx="3" />
+                    <path d="M7 3.5v6l5-3z" fill="#06080b" />
+                  </svg>
+                  Watch on YouTube
+                  <span aria-hidden="true">↗</span>
+                  <span className="sr-only">(opens in a new tab)</span>
+                </span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs leading-5 text-[#a8adb5]">
+        Media partners are independently operated. Their editorial views do not represent Crime Recordings.
+      </p>
+    </section>
+  );
+}
+
 export default function SiteFooter({
   isSignedIn,
   currentPage,
@@ -47,7 +106,7 @@ export default function SiteFooter({
         </a>
       </div>
 
-      <div className="flex flex-col gap-4 text-sm">
+      <div className="flex min-w-0 max-w-3xl flex-col gap-4 text-sm">
         <nav
           className="flex flex-wrap gap-x-6 gap-y-3"
           aria-label="Footer navigation"
@@ -94,6 +153,8 @@ export default function SiteFooter({
             public-record material from criminal cases.
           </p>
         </div>
+
+        <IndependentMediaPartners />
       </div>
     </footer>
   );
