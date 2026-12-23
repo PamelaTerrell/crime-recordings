@@ -97,6 +97,8 @@ function fixture(options = {}) {
     "@/lib/case-access": caseAccess,
     "@/lib/evidence-download": load("src/lib/evidence-download.ts"),
     "./evidence-download-link": load("src/app/cases/[slug]/evidence-download-link.tsx"),
+    "@/app/_components/public-case-teaser": { default: () => null },
+    "@/lib/public-case-teaser": { publicCaseTeasers: async () => new Map() },
     "@/lib/case-image-count": load("src/lib/case-image-count.ts"),
     "@/lib/supabase/server": { createClient: async () => session },
     "@/lib/supabase/admin": { supabaseAdmin: { from: (table) => query(table, true) } },
@@ -213,7 +215,12 @@ for (const [label, options, canOpen] of [
     const f = fixture(options);
     const page = load("src/app/cases/[slug]/page.tsx", f.mocks);
     const html = renderToStaticMarkup(await page.default({ params: Promise.resolve({ slug: "sample" }) }));
-    assert.match(html, /report/); assert.match(html, /1 published.*document/s);
+    assert.match(html, /report/);
+    const jump = html.match(/<a href="#case-documents"[^>]*>(.*?)<\/a>/s);
+    assert.match(jump?.[1].replace(/<[^>]+>/g, "").trim(), /^1 document\b/);
+    if (label === "subscriber" || label === "trialing subscriber") {
+      assert.doesNotMatch(html, /Become a Member/);
+    }
     assert.match(html, /1 document available/);
     assert.match(html, /<details class="group mt-4">/);
     assert.match(html, /<summary[^>]*>.*View case documents.*Hide case documents/s);
@@ -238,12 +245,12 @@ test("document collection counts existing rows and retains their display order",
   assert.equal(f.signatures.length, 0);
 });
 
-test("empty document collection keeps the notice without a disclosure control", async (t) => {
+test("empty document collection omits its section and disclosure control", async (t) => {
   t.mock.method(Date, "now", () => now);
   const f = fixture({ catalog: [] });
   const page = load("src/app/cases/[slug]/page.tsx", f.mocks);
   const html = renderToStaticMarkup(await page.default({ params: Promise.resolve({ slug: "sample" }) }));
-  assert.match(html, /No documents have been published for this case/);
+  assert.doesNotMatch(html, /No documents have been published for this case|id="case-documents"/);
   assert.doesNotMatch(html, /View case documents|Hide case documents/);
 });
 

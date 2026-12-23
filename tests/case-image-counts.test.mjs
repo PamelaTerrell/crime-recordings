@@ -84,7 +84,8 @@ test("unknown count is distinct from empty and has no active entrance", () => {
 });
 for (const n of [1, 5]) test(`positive count ${n} preserves advisory, explicit acknowledgment and singular/plural`, () => {
   const html = gallery(n);
-  assert(html.includes(n === 1 ? "1 photograph · 0 photographic PDF exhibits" : "5 photographs · 0 photographic PDF exhibits"));
+  assert(html.includes(n === 1 ? "1 photograph" : "5 photographs"));
+  assert.doesNotMatch(html, /0 photographic PDF exhibits/);
   assert(html.includes("Open evidence collection →") && html.includes("WARNING: GRAPHIC CONTENT"));
   assert(html.includes("I acknowledge the graphic-content advisory") && !/<img\b/.test(html));
 });
@@ -105,6 +106,8 @@ test("case page wires its own fresh count and remounts the gallery per case ID",
   const Page = load("src/app/cases/[slug]/page.tsx", {
     "@/lib/supabase/server": { createClient: async () => pageSession(f, parent) },
     "@/lib/supabase/admin": { supabaseAdmin: {} },
+    "@/app/_components/public-case-teaser": { default: () => null },
+    "@/lib/public-case-teaser": { publicCaseTeasers: async () => new Map() },
     "@/lib/case-image-count": { loadPublishedCaseVisualCounts: async (session, id) => { const imageCount = await loadPublishedCaseImageCount(session,id); return imageCount === null ? null : { imageCount, exhibitCount: 0 }; } },
     "@/lib/continuation": continuation,
     "@/lib/case-document-access": {

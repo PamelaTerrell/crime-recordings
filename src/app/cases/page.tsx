@@ -1,3 +1,5 @@
+import PublicCaseTeaser from "@/app/_components/public-case-teaser";
+import { publicCaseTeasers } from "@/lib/public-case-teaser";
 import SiteHeader from "@/app/_components/site-header";
 import SiteFooter from "@/app/_components/site-footer";
 import { isAuthSessionMissingError } from "@supabase/supabase-js";
@@ -379,6 +381,7 @@ export default async function CasesArchivePage({
       number
     >();
 
+  let photoPreviews = new Map<string, Uint8Array>();
   let caseThumbnailUrls =
     new Map<
       string,
@@ -544,9 +547,10 @@ export default async function CasesArchivePage({
       thumbnailObjectKeys.delete(teaser.case_id);
     }
 
-    caseThumbnailUrls = await createCaseThumbnailUrls(
-      thumbnailObjectKeys,
-    );
+    [caseThumbnailUrls, photoPreviews] = await Promise.all([
+      createCaseThumbnailUrls(thumbnailObjectKeys),
+      publicCaseTeasers((imageTeasers ?? []).map(row => row.case_id)),
+    ]);
   }
 
   /*
@@ -835,6 +839,7 @@ export default async function CasesArchivePage({
                       caseItem.id,
                     );
 
+                  const photoPreview = photoPreviews.get(caseItem.id);
                   const caseThumbnailUrl =
                     caseThumbnailUrls.get(
                       caseItem.id,
@@ -862,7 +867,9 @@ export default async function CasesArchivePage({
 
                         {/* THUMBNAIL */}
                         <div className="relative aspect-video w-full overflow-hidden bg-[#090c10] sm:aspect-[4/3]">
-                          {caseThumbnailUrl ? (
+                          {photoPreview ? (
+                            <PublicCaseTeaser bytes={photoPreview} archive />
+                          ) : caseThumbnailUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={

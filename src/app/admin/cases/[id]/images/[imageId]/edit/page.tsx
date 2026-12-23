@@ -1,3 +1,4 @@
+import { approvedVersion } from "@/lib/public-case-teaser";
 import { readPrivilegedRole } from "@/lib/admin-content-access";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -87,6 +88,9 @@ export default async function EditCaseImagePage({
   if (imageError || !image) {
     notFound();
   }
+
+  const canReview = roleRecord.role === "admin";
+  const approval = canReview ? await approvedVersion(id) : null;
 
   async function updateImage(
     formData: FormData,
@@ -300,6 +304,8 @@ export default async function EditCaseImagePage({
           imageId={image.id}
           imageTitle={image.title}
           isPublished={image.is_published}
+          canReview={canReview}
+          version={approval && approval.image_id === image.id ? approval.version : null}
           isPublicTeaser={image.is_public_teaser}
         />
       </div>
