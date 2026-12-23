@@ -1,0 +1,136 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import sharp from "sharp";
+import { load, publication } from "./phase-b1-fixture.mjs";
+
+const imageId = "33333333-3333-4333-8333-333333333333";
+const version = "44444444-4444-4444-8444-444444444444";
+const original = await sharp({ create: { width: 600, height: 800, channels: 3, background: "black" } })
+  .withExif({ IFD0: { Artist: "TEST-PRIVATE" } }).jpeg().toBuffer();
+const parent = { id: "parent", case_status: "published", published_at: "2020-01-01", recording_access_strategy: "members_only" };
+const source = { id: imageId, case_id: parent.id, object_key: "original", access_level: "member", upload_pending: false,
+  is_disturbing: true, is_published: true, is_public_teaser: true, mime_type: "image/jpeg" };
+
+function fixture(role = "admin") {
+  const stored = new Map([["original", original]]);
+  const reads = [];
+  const photo = { ...source };
+  const tables = { cases: [{ ...parent }], case_images: [photo], photo_teaser_reviews: [] };
+  const admin = {
+    from(table) {
+      let data = tables[table];
+      return {
+        select() { return this; },
+        eq(k, v) { data = data.filter(row => row[k] === v); return this; },
+        in(k, values) { data = data.filter(row => values.includes(row[k])); return this; },
+        returns() { return { data }; },
+        async maybeSingle() { return { data: data[0] }; },
+      };
+    },
+    async rpc(name, args) {
+      assert.equal(name, "review_photo_teaser");
+      if (args.action === "preview") tables.photo_teaser_reviews = [{
+        case_id: parent.id, reviewer: "staff", image_id: imageId, approved: false, version,
+        digest: args.fingerprint, source_key: args.source, source_etag: args.etag, created_at: new Date().toISOString(),
+        cases: tables.cases[0], case_images: photo,
+      }];
+      if (args.action === "approve") Object.assign(tables.photo_teaser_reviews[0], { approved: true, approved_at: new Date().toISOString() });
+      if (args.action === "withdraw") tables.photo_teaser_reviews = [];
+      return { data: version };
+    },
+  };
+  const r2Client = { async send(command) {
+    const { Key, Body } = command.input;
+    if (Body) {
+      assert.equal(command.input.IfNoneMatch, "*");
+      assert.equal(command.input.CacheControl, "private, no-store");
+      assert.equal(Key, "public-photo-derivatives/v1/" + version + ".webp");
+      stored.set(Key, Body);
+      return {};
+    }
+    const bytes = stored.get(Key);
+    const ETag = stored.get("original") === original ? "source" : "changed";
+    if (command.constructor.name === "HeadObjectCommand") return { ETag };
+    reads.push(Key);
+    if (!bytes) throw Error("Missing");
+    return { ETag, ContentLength: bytes.length, ContentType: "image/webp", Body: { transformToByteArray: async () => bytes } };
+  } };
+  const mocks = {
+    "@/lib/r2": { r2BucketName: "fixture", r2Client },
+    "@/lib/case-document-access": publication, "@/lib/supabase/admin": { supabaseAdmin: admin },
+    "@/lib/supabase/server": { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: role && { id: "staff" } } }) } }) },
+    "@/lib/admin-content-access": { readPrivilegedRole: async () => ({ data: { role } }) },
+    sharp: { default: sharp },
+  };
+  const helper = load("src/lib/public-case-teaser.ts", mocks);
+  const route = load("src/app/api/admin/case-images/[id]/teaser/route.ts", { ...mocks, "@/lib/public-case-teaser": helper });
+  const post = async (action, data = {}, origin = "https://local.invalid") => route.POST(new Request("https://local.invalid/", {
+    method: "POST", headers: { origin, host: "local.invalid", "content-type": "application/json" },
+    body: JSON.stringify({ action, ...data }),
+  }), { params: Promise.resolve({ id: imageId }) });
+  const read = async () => (await helper.publicCaseTeasers([parent.id])).get(parent.id);
+  return { tables, stored, reads, post, read, photo };
+}
+
+for (const role of [null, "editor", "researcher", "member"]) test(`no teaser management for ${role}`, async () => {
+  const f = fixture(role);
+  for (const action of ["preview", "approve", "withdraw"]) assert.equal((await f.post(action)).status, role ? 403 : 401);
+  assert.deepEqual(f.reads, []);
+});
+
+test("only reviewed bytes can be stored, delivered and withdrawn independently of the original", async () => {
+  const f = fixture();
+  assert.equal(await f.read(), undefined);
+  assert.equal((await f.post("preview", {}, "https://other.invalid")).status, 403);
+  const preview = await (await f.post("preview")).json();
+  const bytes = Buffer.from(preview.preview, "base64");
+  const meta = await sharp(bytes).metadata();
+  assert.equal(meta.format, "webp");
+  assert.equal(meta.width, 270);
+  assert.equal(meta.height, 360);
+  assert.equal(meta.exif, undefined);
+  assert.equal(await f.read(), undefined);
+  assert.equal((await f.post("approve", preview)).status, 400);
+  assert.equal((await f.post("approve", { ...preview, confirmed: true, preview: original.toString("base64") })).status, 409);
+  assert.equal(f.stored.size, 1);
+  const approval = { ...preview, confirmed: true };
+  assert.equal((await f.post("approve", approval)).status, 200);
+  assert.equal((await f.post("approve", approval)).status, 409);
+  assert.deepEqual(Buffer.from(await f.read()), bytes);
+  assert.equal((await f.post("withdraw", { revision: version })).status, 200);
+  assert.equal(await f.read(), undefined);
+  assert.deepEqual(f.photo, source);
+  assert.deepEqual(f.reads, ["original", "public-photo-derivatives/v1/" + version + ".webp"]);
+});
+
+for (const [name, change] of [
+  ["missing publication date", f => f.tables.cases[0].published_at = null],
+  ["missing access on showcase", f => { f.photo.access_level = null; f.tables.cases[0].recording_access_strategy = "fully_free"; }],
+  ["missing publication", f => f.photo.is_published = null],
+  ["unknown designation", f => f.photo.is_public_teaser = null],
+  ["unsupported format", f => f.photo.mime_type = "image/svg+xml"],
+  ["blank key", f => f.photo.object_key = "  "],
+  ["no approval date", f => f.tables.photo_teaser_reviews[0].approved_at = null],
+  ["no approval", f => f.tables.photo_teaser_reviews[0].approved = false],
+  ["draft case", f => f.tables.cases[0].case_status = "draft"],
+  ["future case", f => f.tables.cases[0].published_at = "2999-01-01"],
+  ["unknown parent strategy", f => f.tables.cases[0].recording_access_strategy = null],
+  ["unpublished", f => f.photo.is_published = false],
+  ["incomplete upload", f => f.photo.upload_pending = true],
+  ["no designation", f => f.photo.is_public_teaser = false],
+  ["missing classification", f => f.photo.is_disturbing = null],
+  ["unknown access", f => f.photo.access_level = "unknown"],
+  ["foreign image", f => f.photo.case_id = "other"],
+  ["key replaced", f => f.photo.object_key = "changed"],
+  ["bytes replaced", f => f.stored.set("original", Buffer.from("changed"))],
+  ["invalid storage path", f => f.tables.photo_teaser_reviews[0].version = "../original"],
+  ["tampered derivative", f => f.stored.set("public-photo-derivatives/v1/" + version + ".webp", original)],
+  ["missing derivative", f => f.stored.delete("public-photo-derivatives/v1/" + version + ".webp")],
+]) test("fail closed: " + name, async () => {
+  const f = fixture();
+  const preview = await (await f.post("preview")).json();
+  assert.equal((await f.post("approve", { ...preview, confirmed: true })).status, 200);
+  change(f);
+  assert.equal(await f.read(), undefined);
+  assert.equal(f.reads.filter(k => k === "original").length, 1);
+});

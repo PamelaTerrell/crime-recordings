@@ -13,9 +13,11 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import PurchaseControls from "@/app/case-purchases/purchase-controls";
 import { purchaseCheckoutEnabled } from "@/lib/case-purchase";
 import PublicMediaPlayer from "./public-media-player";
-import { caseContinuationLinks, parseCaseIntent, signInHref } from "@/lib/continuation";
+import { membershipHref, caseContinuationLinks, parseCaseIntent, signInHref } from "@/lib/continuation";
 import CaseImageGallery from "./case-image-gallery";
 import CaseDocuments from "./case-documents";
+import PublicCaseTeaser from "@/app/_components/public-case-teaser";
+import { publicCaseTeasers } from "@/lib/public-case-teaser";
 import { loadPublishedCaseVisualCounts } from "@/lib/case-image-count";
 
 type PublicCasePageProps = {
@@ -306,7 +308,24 @@ export default async function PublicCasePage({
     publishedExhibitCount,
   } = result;
 
-  const caseIntent = parseCaseIntent(caseItem.slug);
+  const hasVisuals = (publishedImageCount ?? 0) > 0 || (publishedExhibitCount ?? 0) > 0;
+  const visualsKnown = publishedImageCount !== null && publishedExhibitCount !== null;
+  const primarySection = recordings.length ? "recordings"
+    : hasVisuals ? "photographs"
+    : documents.length ? "documents" : undefined;
+  const caseIntent = parseCaseIntent(caseItem.slug, primarySection);
+  const collections = [
+    { section: "recordings", count: recordings.length, label: "recording" },
+    { section: "photographs", count: publishedImageCount || publishedExhibitCount, label: publishedImageCount ? "photograph" : "photographic PDF exhibit" },
+    { section: "documents", count: documents.length, label: "document" },
+  ].filter(({ count }) => count !== null && count > 0);
+  const singleSection = visualsKnown && collections.length === 1;
+  const archiveLabel = !singleSection ? "Investigative Case Archive"
+    : recordings.length ? "Recorded Evidence Archive"
+    : hasVisuals ? "Photographic Evidence Archive" : "Investigative Records Archive";
+  const teaser = singleSection && (publishedImageCount ?? 0) > 0
+    ? (await publicCaseTeasers([caseItem.id])).get(caseItem.id)
+    : null;
   const signIn = caseIntent ? signInHref({ next: "case", caseIntent }) : "/login";
   const recordingLinks = caseContinuationLinks(caseItem.slug, "recordings");
   const photographLinks = caseContinuationLinks(caseItem.slug, "photographs");
@@ -338,42 +357,66 @@ export default async function PublicCasePage({
         intent={caseIntent ? { next: "case", caseIntent } : undefined}
       />
 
-      <section className="border-b border-white/10 px-5 pb-8 pt-10 md:px-10 md:pb-10 md:pt-12 lg:px-16">
+      <section className="border-b border-white/10 px-5 pb-6 pt-6 md:px-10 md:pb-10 md:pt-12 lg:px-16">
         <div className="mx-auto max-w-[1500px]">
-          <p className="mb-4 text-xs font-extrabold uppercase tracking-[0.24em] text-[#e1c58f]">
-            Public-record case archive
-          </p>
+          <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:gap-12">
+            <div className={collections.length ? "min-w-0" : "min-w-0 lg:col-span-2"}>
+              <p className="mb-4 text-xs font-extrabold uppercase tracking-[0.24em] text-[#e1c58f]">
+                {archiveLabel}
+              </p>
 
-          <h1 className="m-0 max-w-6xl font-serif text-[clamp(3.25rem,7vw,7rem)] font-medium leading-[0.9] tracking-[-0.05em] text-[#f4f1e9]">
-            {caseItem.title}
-          </h1>
+              <h1 className="m-0 max-w-6xl font-serif text-[clamp(2.5rem,6vw,5.75rem)] font-medium leading-[1.02] [overflow-wrap:anywhere] tracking-[-0.05em] text-[#f4f1e9]">
+                {caseItem.title}
+              </h1>
 
-          {caseItem.subtitle ? (
-            <p className="mt-5 max-w-4xl font-serif text-xl leading-8 text-[#c8cbd0] md:text-2xl">
-              {caseItem.subtitle}
-            </p>
-          ) : null}
+              {caseItem.subtitle ? (
+                <p className="mt-3 max-w-4xl font-serif text-lg leading-7 text-[#c8cbd0] md:mt-5 md:text-2xl md:leading-8">
+                  {caseItem.subtitle}
+                </p>
+              ) : null}
 
-          <div className="mt-6 flex flex-wrap gap-x-8 gap-y-3 border-t border-white/10 pt-5 text-sm text-[#a8adb5]">
-            <span>
-              {formatDate(caseItem.incident_date)}
-            </span>
+              <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 border-t border-white/10 pt-3 md:mt-6 md:pt-5 text-sm text-[#a8adb5]">
+                <span>
+                  {formatDate(caseItem.incident_date)}
+                </span>
 
-            <span>{location}</span>
-
-            <span>
-              {recordings.length} published{" "}
-              {recordings.length === 1
-                ? "recording"
-                : "recordings"}
-            </span>
-
-            <span>
-              {documents.length} published{" "}
-              {documents.length === 1
-                ? "document"
-                : "documents"}
-            </span>
+                <span>{location}</span>
+              </div>
+            </div>
+            {collections.length > 0 && (
+              <nav aria-label="Explore case materials" className="divide-y divide-[#c8a66a]/25 border-y border-[#c8a66a]/50">
+                {collections.map(({ section, count, label }) => (
+                  <a
+                    key={section}
+                    href={`#case-${section}`}
+                    className="group flex min-h-16 items-center justify-between gap-3 py-3 text-[#f4f1e9] hover:text-[#e1c58f] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f]"
+                  >
+                    {teaser && section === "photographs" && (
+                      <PublicCaseTeaser key={caseItem.slug} bytes={teaser} />
+                    )}
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                      <span className={singleSection ? "block font-serif text-5xl leading-none text-[#e1c58f] sm:text-6xl" : "mr-3 font-serif text-3xl text-[#e1c58f]"}>
+                        {count?.toLocaleString("en-US")}
+                      </span>{" "}
+                      <span className="text-base sm:text-lg">
+                        {label}{count === 1 ? "" : "s"}
+                      </span>
+                      {section === "photographs" && (publishedImageCount ?? 0) > 0 && publishedExhibitCount ? (
+                        <span className="mt-1 block text-sm text-[#c8cbd0]">
+                          {publishedExhibitCount.toLocaleString("en-US")} photographic PDF {publishedExhibitCount === 1 ? "exhibit" : "exhibits"}
+                        </span>
+                      ) : null}
+                      {singleSection && (
+                        <span className="mt-2 block text-sm font-medium text-[#e1c58f] group-hover:underline">
+                          Explore {section === "photographs" ? "collection" : section}
+                        </span>
+                      )}
+                    </span>
+                    <span aria-hidden="true" className="text-xl text-[#c8a66a]">↓</span>
+                  </a>
+                ))}
+              </nav>
+            )}
           </div>
 
           {showMembership && !showPurchaseOptions ? (
@@ -393,7 +436,7 @@ export default async function PublicCasePage({
               </div>
               <div className="text-center">
                 <Link
-                  href={recordingLinks.membership}
+                  href={membershipHref(caseIntent)}
                   className="flex min-h-12 flex-wrap items-center justify-center gap-x-2 bg-[#c8a66a] px-2 py-2 text-sm font-bold text-[#111318]! hover:bg-[#e1c58f] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f]"
                 >
                   <span>Become a Member</span>
@@ -414,53 +457,54 @@ export default async function PublicCasePage({
             caseId={caseItem.id}
             signedIn={isAuthenticated}
             showcase={caseItem.recording_access_strategy === "fully_free"}
-            membershipHref={showMembership ? recordingLinks.membership : undefined}
+            membershipHref={showMembership ? membershipHref(caseIntent) : undefined}
           />
         </div>
       )}
-      <section id="case-recordings" className="scroll-mt-4 bg-[#0b0f14] px-5 py-10 md:px-10 md:py-12 lg:px-16 lg:py-14">
-        <div className="mx-auto max-w-[1500px]">
-          <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#e1c58f]">
-            Recorded evidence
-          </p>
+      {recordings.length > 0 && (
+        <section id="case-recordings" className="scroll-mt-4 bg-[#0b0f14] px-5 py-10 md:px-10 md:py-12 lg:px-16 lg:py-14">
+          <div className="mx-auto max-w-[1500px]">
+            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#e1c58f]">
+              Recorded evidence
+            </p>
 
-          <h2 className="mt-3 font-serif text-4xl font-medium md:text-5xl">
-            Case recordings
-          </h2>
+            <h2 className="mt-3 font-serif text-4xl font-medium md:text-5xl">
+              Case recordings
+            </h2>
 
-          {hasLockedRecordings && (
-            <div className="mt-2 flex flex-wrap items-center gap-x-5 text-sm text-[#c0c4cb]">
-              <span>
-                {publicRecordingsCount > 0 && (
-                  <>{publicRecordingsCount} public {publicRecordingsCount === 1 ? "recording" : "recordings"} · </>
+            {hasLockedRecordings && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-5 text-sm text-[#c0c4cb]">
+                <span>
+                  {publicRecordingsCount > 0 && (
+                    <>{publicRecordingsCount} public {publicRecordingsCount === 1 ? "recording" : "recordings"} · </>
+                  )}
+                  {showPurchaseOptions || documentVerificationFailed
+                    ? "Restricted recordings"
+                    : publicRecordingsCount > 0
+                      ? "Membership required for the rest"
+                      : "Membership required"}
+                </span>
+                {documentVerificationFailed && (
+                  <>
+                    <span>We couldn’t verify your access.</span>
+                    <Link href={recordingLinks.membership} className="inline-flex min-h-11 items-center text-[#e1c58f]">
+                      View membership →
+                    </Link>
+                  </>
                 )}
-                {showPurchaseOptions || documentVerificationFailed
-                  ? "Restricted recordings"
-                  : publicRecordingsCount > 0
-                    ? "Membership required for the rest"
-                    : "Membership required"}
-              </span>
-              {documentVerificationFailed && (
-                <>
-                  <span>We couldn’t verify your access.</span>
-                  <Link href={recordingLinks.membership} className="inline-flex min-h-11 items-center text-[#e1c58f]">
-                    View membership →
-                  </Link>
-                </>
-              )}
-              <Link
-                href={isAuthenticated ? "/account" : recordingLinks.signIn}
-                className="inline-flex min-h-11 items-center text-[#e1c58f] hover:underline"
-              >
-                {isAuthenticated ? "My Account →" : "Member sign in →"}
-              </Link>
-            </div>
-          )}
+                <Link
+                  href={isAuthenticated ? "/account" : recordingLinks.signIn}
+                  className="inline-flex min-h-11 items-center text-[#e1c58f] hover:underline"
+                >
+                  {isAuthenticated ? "My Account →" : "Member sign in →"}
+                </Link>
+              </div>
+            )}
 
-          {recordings.length > 0 ? (
             <div className={hasLockedRecordings ? "mt-3 grid gap-7" : "mt-8 grid gap-7"}>
               {recordings.map(
                 (recording, index) => {
+                  const showThumbnail = recording.access_level === "public" || hasCaseAccess;
                   const formattedDuration =
                     formatDuration(
                       recording.duration_seconds,
@@ -480,12 +524,12 @@ export default async function PublicCasePage({
 
                       <div
                         className={`grid gap-6 ${
-                          recording.thumbnail_url
+                          showThumbnail
                             ? "md:grid-cols-[325px_minmax(0,1fr)]"
                             : ""
                         }`}
                       >
-                        {recording.thumbnail_url ? (
+                        {showThumbnail ? (
                           <div className="h-[183px] w-full self-start overflow-hidden border border-white/10 bg-black md:w-[325px]">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
@@ -569,32 +613,32 @@ export default async function PublicCasePage({
                 },
               )}
             </div>
-          ) : (
-            <p className="mt-10 text-lg text-[#a8adb5]">
-              No recordings have been published.
-            </p>
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
 
-      <CaseDocuments
-        links={documentLinks}
-        documents={documents}
-        hasCaseAccess={hasCaseAccess}
-        isAuthenticated={isAuthenticated}
-        documentVerificationFailed={documentVerificationFailed}
-        formatDate={formatDate}
-      />
-
-      <div id="case-photographs" className="scroll-mt-4">
-        <CaseImageGallery
-          links={photographLinks}
-          key={caseItem.id}
-          caseId={caseItem.id}
-          publishedImageCount={publishedImageCount}
-          publishedExhibitCount={publishedExhibitCount}
+      {documents.length > 0 && (
+        <CaseDocuments
+          links={documentLinks}
+          documents={documents}
+          hasCaseAccess={hasCaseAccess}
+          isAuthenticated={isAuthenticated}
+          documentVerificationFailed={documentVerificationFailed}
+          formatDate={formatDate}
         />
-      </div>
+      )}
+
+      {(hasVisuals || !visualsKnown) && (
+        <div id="case-photographs" className="scroll-mt-4">
+          <CaseImageGallery
+            links={photographLinks}
+            key={caseItem.id}
+            caseId={caseItem.id}
+            publishedImageCount={publishedImageCount}
+            publishedExhibitCount={publishedExhibitCount}
+          />
+        </div>
+      )}
 
       <section
         id="case-overview"
@@ -662,24 +706,26 @@ export default async function PublicCasePage({
               The documented record
             </h2>
 
-            <div className="mt-5 max-w-4xl border-l border-white/15 pl-5">
-              <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#a8adb5]">
-                About the recording order
-              </p>
+            {recordings.length > 0 && (
+              <div className="mt-5 max-w-4xl border-l border-white/15 pl-5">
+                <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#a8adb5]">
+                  About the recording order
+                </p>
 
-              <p className="mt-3 text-sm leading-7 text-[#9fa4ab]">
-                We make every effort to present files in
-                chronological order. However, records may be
-                received in separate releases, and some
-                audio, video, and documents require
-                significant time to review and identify
-                accurately. For that reason, certain files
-                may temporarily appear out of sequence. The
-                order will be updated as additional records
-                are received and the case archive is
-                reviewed.
-              </p>
-            </div>
+                <p className="mt-3 text-sm leading-7 text-[#9fa4ab]">
+                  We make every effort to present files in
+                  chronological order. However, records may be
+                  received in separate releases, and some
+                  audio, video, and documents require
+                  significant time to review and identify
+                  accurately. For that reason, certain files
+                  may temporarily appear out of sequence. The
+                  order will be updated as additional records
+                  are received and the case archive is
+                  reviewed.
+                </p>
+              </div>
+            )}
 
             <div className="mt-8 max-w-4xl space-y-7 text-lg leading-9 text-[#b8bcc2]">
               <p>

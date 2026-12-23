@@ -1126,9 +1126,9 @@ export default function CaseImageGallery({
               Photographic Evidence Collection
             </h2>
             <p className="mt-3 text-sm leading-6 text-[#d8d9dc]">
-              {publishedImageCount.toLocaleString("en-US")} {publishedImageCount === 1 ? "photograph" : "photographs"}
-              {" · "}
-              {publishedExhibitCount.toLocaleString("en-US")} {publishedExhibitCount === 1 ? "photographic PDF exhibit" : "photographic PDF exhibits"}
+              {publishedImageCount > 0 && `${publishedImageCount.toLocaleString("en-US")} ${publishedImageCount === 1 ? "photograph" : "photographs"}`}
+              {publishedImageCount > 0 && publishedExhibitCount > 0 && " · "}
+              {publishedExhibitCount > 0 && `${publishedExhibitCount.toLocaleString("en-US")} photographic PDF ${publishedExhibitCount === 1 ? "exhibit" : "exhibits"}`}
             </p>
 
             <div className="mt-5 border border-l-4 border-[#e57070] bg-[#2b1116] p-4 sm:p-5">

@@ -1,3 +1,4 @@
+import { approvedVersion } from "@/lib/public-case-teaser";
 import { hasVerifiedAdministrator } from "@/lib/admin-content-access";
 import ImageBulkEdit from "./images/image-bulk-edit";
 import Link from "next/link";
@@ -148,6 +149,8 @@ export default async function AdminCasePage({
     });
 
   const canBulkEditImages = await hasVerifiedAdministrator(supabase);
+
+  const approval = canBulkEditImages ? await approvedVersion(caseItem.id) : null;
 
   if (caseImagesError) {
     throw new Error(
@@ -501,7 +504,7 @@ export default async function AdminCasePage({
                         </span>
                       ) : null}
 
-                      {image.is_public_teaser ? (
+                      {approval && approval.image_id === image.id ? (
                         <span className="border border-[#c8a66a] bg-[#c8a66a]/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#e1c58f]">
                           Public archive teaser
                         </span>
@@ -580,6 +583,8 @@ export default async function AdminCasePage({
                       imageId={image.id}
                       imageTitle={image.title}
                       isPublished={image.is_published}
+                      canReview={canBulkEditImages}
+                      version={approval && approval.image_id === image.id ? approval.version : null}
                       isPublicTeaser={image.is_public_teaser}
                     />
 

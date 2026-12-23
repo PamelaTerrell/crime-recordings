@@ -5,10 +5,7 @@ import { NextResponse } from "next/server";
 import { r2BucketName, r2Client } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 
-export async function PATCH(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function PATCH() {
   try {
     const supabase = await createClient();
 
@@ -47,87 +44,8 @@ export async function PATCH(
       );
     }
 
-    const { id } = await params;
-    const body = await request.json();
-
-    if (typeof body.isPublicTeaser !== "boolean") {
-      return NextResponse.json(
-        { error: "Please select a valid teaser setting." },
-        { status: 400 },
-      );
-    }
-
-    const { data: caseImage, error: imageError } =
-      await supabase
-        .from("case_images")
-        .select(
-          "id, case_id, object_key, is_published, is_public_teaser",
-        )
-        .eq("id", id)
-        .maybeSingle();
-
-    if (imageError) {
-      return NextResponse.json(
-        { error: "Unable to load the case image." },
-        { status: 500 },
-      );
-    }
-
-    if (!caseImage) {
-      return NextResponse.json(
-        { error: "The case image could not be found." },
-        { status: 404 },
-      );
-    }
-
-    if (
-      body.isPublicTeaser &&
-      (!caseImage.is_published || !caseImage.object_key)
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "A public archive teaser must be published and have an image file.",
-        },
-        { status: 400 },
-      );
-    }
-
-    const { error: updateError } = await supabase
-      .from("case_images")
-      .update({
-        is_public_teaser: body.isPublicTeaser,
-      })
-      .eq("id", id);
-
-    if (updateError) {
-      if (
-        updateError.code === "23505" ||
-        updateError.code === "23514"
-      ) {
-        return NextResponse.json(
-          {
-            error:
-              "The public archive teaser setting is no longer valid.",
-          },
-          { status: 409 },
-        );
-      }
-
-      return NextResponse.json(
-        {
-          error:
-            "The public archive teaser could not be updated.",
-        },
-        { status: 500 },
-      );
-    }
-
-    revalidatePath("/admin");
-    revalidatePath(`/admin/cases/${caseImage.case_id}`);
-    revalidatePath("/cases");
-
-    return NextResponse.json({ success: true });
+    // Old clients cannot grant or change public teaser approval.
+    return NextResponse.json({ error: "Use the administrator preview and approval flow." }, { status: 410 });
   } catch (error) {
     console.error(
       "Unable to update case-image teaser:",

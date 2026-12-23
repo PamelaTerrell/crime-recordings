@@ -1,145 +1,107 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-type CaseImageTeaserControlProps = {
+type Props = {
   imageId: string;
   imageTitle: string;
   isPublished: boolean;
   isPublicTeaser: boolean;
+  version: string | null;
+  canReview: boolean;
 };
 
-type UpdateResponse = {
-  success?: boolean;
-  error?: string;
-};
+type Preview = { revision: string; preview: string; url: string };
+const button = "min-h-11 border border-[#c8a66a]/60 px-3 py-2 text-sm font-semibold text-[#e1c58f] hover:border-[#e1c58f] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
 
 export default function CaseImageTeaserControl({
-  imageId,
-  imageTitle,
-  isPublished,
-  isPublicTeaser,
-}: CaseImageTeaserControlProps) {
+  imageId, imageTitle, isPublished, isPublicTeaser, version, canReview,
+}: Props) {
   const router = useRouter();
-  const [selected, setSelected] = useState(
-    isPublicTeaser,
-  );
-  const [pending, setPending] = useState(false);
+  const [candidate, setCandidate] = useState<Preview | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => () => {
+    if (candidate) URL.revokeObjectURL(candidate.url);
+  }, [candidate]);
 
-  async function updateTeaser(nextSelected: boolean) {
-    if (nextSelected && !isPublished) {
-      setError(
-        "Publish this image before using it as the public archive teaser.",
-      );
-      return;
-    }
-
-    setPending(true);
+  async function review(action: "preview" | "approve" | "withdraw") {
+    setBusy(true);
     setError("");
-
     try {
-      const response = await fetch(
-        `/api/case-images/${imageId}`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            isPublicTeaser: nextSelected,
-          }),
-        },
-      );
-
-      const data = (await response.json()) as UpdateResponse;
-
-      if (!response.ok || !data.success) {
-        throw new Error(
-          data.error ??
-            "The public archive teaser could not be updated.",
-        );
+      const response = await fetch(`/api/admin/case-images/${imageId}/teaser`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action, revision: action === "withdraw" ? version : candidate?.revision,
+          confirmed, preview: action === "approve" ? candidate?.preview : undefined,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw Error();
+      if (action === "preview") {
+        const bytes = Uint8Array.from(atob(data.preview), c => c.charCodeAt(0));
+        const url = URL.createObjectURL(new Blob([bytes], { type: "image/webp" }));
+        setReady(false);
+        setConfirmed(false);
+        setCandidate({ ...data, url });
+      } else {
+        setCandidate(null);
+        router.refresh();
       }
-
-      setSelected(nextSelected);
-      router.refresh();
-    } catch (updateError) {
-      setError(
-        updateError instanceof Error
-          ? updateError.message
-          : "The public archive teaser could not be updated.",
-      );
+    } catch {
+      setError("Unable to complete this review. Refresh and check publication and approval status.");
     } finally {
-      setPending(false);
+      setBusy(false);
     }
   }
 
   return (
-    <div className="grid gap-4 border border-white/10 bg-[#080b0f] p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <strong className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#d8d9dc]">
-          Archive teaser preview
-        </strong>
-
-        {selected ? (
-          <span className="border border-[#c8a66a] bg-[#c8a66a]/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#e1c58f]">
-            Public archive teaser
-          </span>
-        ) : null}
+    <section aria-label="Public photo teaser" className="grid min-w-0 gap-3 border border-[#c8a66a]/35 bg-[#0b1016] p-4 text-sm leading-5 text-[#c8cbd0]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong className="text-base text-[#f4f1e9]">Public photo teaser</strong>
+        {canReview && <span className="text-xs font-bold uppercase tracking-wider text-[#e1c58f]">
+          {version ? "Approved" : isPublicTeaser ? "Review required" : "Not approved"}
+        </span>}
       </div>
-
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={`/api/case-images/${imageId}/thumbnail`}
-        alt={`Archive teaser preview for ${imageTitle}`}
-        className="h-auto w-full max-w-[380px] border border-white/10 bg-black object-contain"
-      />
-
-      <label
-        className={`flex items-start gap-3 ${
-          !isPublished
-            ? "cursor-not-allowed opacity-50"
-            : ""
-        }`}
-      >
-        <input
-          type="checkbox"
-          checked={selected}
-          onChange={(event) => {
-            void updateTeaser(event.target.checked);
-          }}
-          disabled={pending || !isPublished}
-          className="mt-0.5 h-5 w-5 accent-[#c8a66a]"
-        />
-
-        <span>
-          <strong className="block text-sm font-medium text-[#d8d9dc]">
-            Public archive teaser
-          </strong>
-
-          <small className="mt-1 block text-xs leading-5 text-[#747b84]">
-            Show this image on the public case archive card.
-            Its normal access level does not change.
-          </small>
-
-          {!isPublished ? (
-            <small className="mt-1 block text-xs leading-5 text-[#a8adb5]">
-              This image must be published before it can be
-              selected.
-            </small>
-          ) : null}
-        </span>
-      </label>
-
-      {error ? (
-        <p
-          role="alert"
-          className="m-0 text-sm leading-6 text-red-300"
-        >
-          {error}
-        </p>
-      ) : null}
-    </div>
+      <img src={candidate?.url ?? `/api/case-images/${imageId}/thumbnail`}
+        key={candidate?.url ?? imageId}
+        alt={`${candidate ? "Public preview" : "Staff preview"} for ${imageTitle}`}
+        onLoad={() => { if (candidate) setReady(true); }}
+        onError={() => { if (candidate) setReady(false); }}
+        className="aspect-[4/3] w-full bg-black object-contain" />
+      <p>Only the reduced copy can appear publicly. Original access and sensitivity stay unchanged.</p>
+      {!canReview ? <p>Administrator approval required.</p> : (
+        <>
+          {candidate ? (
+            <>
+              <p className="text-xs text-[#e1c58f]">WebP preview · Review valid for 15 minutes</p>
+              <label className="flex cursor-pointer items-start gap-3">
+                <input type="checkbox" checked={confirmed} disabled={busy || !ready}
+                  className="mt-1 size-5 shrink-0 accent-[#c8a66a]"
+                  onChange={event => setConfirmed(event.target.checked)} />
+                I reviewed this copy. It is non-graphic and suitable for unrestricted public display in place of any current teaser.
+              </label>
+              <button type="button" disabled={busy || !confirmed || !ready}
+                className={button + " bg-[#c8a66a] text-[#111318]!"}
+                onClick={() => review("approve")}>Approve public copy</button>
+              <button type="button" className={button} disabled={busy}
+                onClick={() => { setCandidate(null); setError(""); }}>Cancel review</button>
+            </>
+          ) : isPublished ? (
+            <button type="button" className={button} disabled={busy}
+              onClick={() => review("preview")}>{version ? "Preview replacement" : "Preview public copy"}</button>
+          ) : <p>Publish the photograph and case before review.</p>}
+          {version && <button type="button" className={button} disabled={busy}
+            onClick={() => review("withdraw")}>Withdraw approval</button>}
+        </>
+      )}
+      {busy && <p role="status">Processing…</p>}
+      {error && <p role="alert" className="text-red-300">{error}</p>}
+    </section>
   );
 }
