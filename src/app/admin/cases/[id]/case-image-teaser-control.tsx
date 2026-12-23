@@ -8,7 +8,7 @@ type Props = {
   imageTitle: string;
   isPublished: boolean;
   isPublicTeaser: boolean;
-  version: string | null;
+  approvals: { version: string; image_id: string; slot: number }[] | null;
   canReview: boolean;
 };
 
@@ -16,9 +16,15 @@ type Preview = { revision: string; preview: string; url: string };
 const button = "min-h-11 border border-[#c8a66a]/60 px-3 py-2 text-sm font-semibold text-[#e1c58f] hover:border-[#e1c58f] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
 
 export default function CaseImageTeaserControl({
-  imageId, imageTitle, isPublished, isPublicTeaser, version, canReview,
+  imageId, imageTitle, isPublished, isPublicTeaser, approvals, canReview,
 }: Props) {
   const router = useRouter();
+  const current = approvals?.find(row => row.image_id === imageId);
+  const version = current?.version;
+  const [choice, setChoice] = useState(0);
+  const slot = current?.slot ?? choice;
+  const occupied = approvals?.some(row => row.slot === slot);
+  const position = slot === 1 ? "Primary · Archive and case" : "Second · Case only";
   const [candidate, setCandidate] = useState<Preview | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [ready, setReady] = useState(false);
@@ -36,7 +42,7 @@ export default function CaseImageTeaserControl({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action, revision: action === "withdraw" ? version : candidate?.revision,
+          action, slot, revision: action === "withdraw" ? version : candidate?.revision,
           confirmed, preview: action === "approve" ? candidate?.preview : undefined,
         }),
       });
@@ -50,6 +56,7 @@ export default function CaseImageTeaserControl({
         setCandidate({ ...data, url });
       } else {
         setCandidate(null);
+        setChoice(0);
         router.refresh();
       }
     } catch {
@@ -77,6 +84,23 @@ export default function CaseImageTeaserControl({
       <p>Only the reduced copy can appear publicly. Original access and sensitivity stay unchanged.</p>
       {!canReview ? <p>Administrator approval required.</p> : (
         <>
+          {!approvals ? (
+            <p role="alert">Unable to verify approvals. Refresh before reviewing.</p>
+          ) : version || candidate ? (
+            <p className="font-semibold text-[#e1c58f]">{position}</p>
+          ) : (
+            <label className="grid min-w-0 gap-1">
+              Preview position
+              <select value={choice} disabled={busy} onChange={event => setChoice(Number(event.target.value))}
+                className="min-h-11 w-full min-w-0 rounded border border-[#c8a66a]/50 bg-[#111318] px-2 text-base focus-visible:outline-2 focus-visible:outline-[#e1c58f]">
+                <option value={0}>Choose a position</option>
+                <option value={1}>Primary · Archive and case</option>
+                <option value={2}>Second · Case only</option>
+              </select>
+            </label>
+          )}
+          {occupied && !version && <p>Approving replaces the current photo in this position.</p>}
+          {slot === 1 && !version && <p>Replaces any existing archive teaser, including a recording.</p>}
           {candidate ? (
             <>
               <p className="text-xs text-[#e1c58f]">WebP preview · Review valid for 15 minutes</p>
@@ -84,7 +108,7 @@ export default function CaseImageTeaserControl({
                 <input type="checkbox" checked={confirmed} disabled={busy || !ready}
                   className="mt-1 size-5 shrink-0 accent-[#c8a66a]"
                   onChange={event => setConfirmed(event.target.checked)} />
-                I reviewed this copy. It is non-graphic and suitable for unrestricted public display in place of any current teaser.
+                I reviewed this copy. It is non-graphic and suitable for unrestricted public display in the selected position.
               </label>
               <button type="button" disabled={busy || !confirmed || !ready}
                 className={button + " bg-[#c8a66a] text-[#111318]!"}
@@ -93,8 +117,8 @@ export default function CaseImageTeaserControl({
                 onClick={() => { setCandidate(null); setError(""); }}>Cancel review</button>
             </>
           ) : isPublished ? (
-            <button type="button" className={button} disabled={busy}
-              onClick={() => review("preview")}>{version ? "Preview replacement" : "Preview public copy"}</button>
+            <button type="button" className={button} disabled={busy || !slot || !approvals}
+              onClick={() => review("preview")}>{occupied ? "Preview replacement" : "Preview public copy"}</button>
           ) : <p>Publish the photograph and case before review.</p>}
           {version && <button type="button" className={button} disabled={busy}
             onClick={() => review("withdraw")}>Withdraw approval</button>}

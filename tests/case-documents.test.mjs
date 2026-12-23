@@ -98,7 +98,7 @@ function fixture(options = {}) {
     "@/lib/evidence-download": load("src/lib/evidence-download.ts"),
     "./evidence-download-link": load("src/app/cases/[slug]/evidence-download-link.tsx"),
     "@/app/_components/public-case-teaser": { default: () => null },
-    "@/lib/public-case-teaser": { publicCaseTeasers: async () => new Map() },
+    "@/lib/public-case-teaser": { casePhotoPreviews: async () => [] },
     "@/lib/case-image-count": load("src/lib/case-image-count.ts"),
     "@/lib/supabase/server": { createClient: async () => session },
     "@/lib/supabase/admin": { supabaseAdmin: { from: (table) => query(table, true) } },

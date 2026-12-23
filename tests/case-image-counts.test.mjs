@@ -107,7 +107,7 @@ test("case page wires its own fresh count and remounts the gallery per case ID",
     "@/lib/supabase/server": { createClient: async () => pageSession(f, parent) },
     "@/lib/supabase/admin": { supabaseAdmin: {} },
     "@/app/_components/public-case-teaser": { default: () => null },
-    "@/lib/public-case-teaser": { publicCaseTeasers: async () => new Map() },
+    "@/lib/public-case-teaser": { casePhotoPreviews: async () => [] },
     "@/lib/case-image-count": { loadPublishedCaseVisualCounts: async (session, id) => { const imageCount = await loadPublishedCaseImageCount(session,id); return imageCount === null ? null : { imageCount, exhibitCount: 0 }; } },
     "@/lib/continuation": continuation,
     "@/lib/case-document-access": {

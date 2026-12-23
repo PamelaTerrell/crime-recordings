@@ -30,7 +30,7 @@ function fixture(role = "admin") {
     async rpc(name, args) {
       assert.equal(name, "review_photo_teaser");
       if (args.action === "preview") tables.photo_teaser_reviews = [{
-        case_id: parent.id, reviewer: "staff", image_id: imageId, approved: false, version,
+        slot: args.position_id, case_id: parent.id, reviewer: "staff", image_id: imageId, approved: false, version,
         digest: args.fingerprint, source_key: args.source, source_etag: args.etag, created_at: new Date().toISOString(),
         cases: tables.cases[0], case_images: photo,
       }];
@@ -69,7 +69,7 @@ function fixture(role = "admin") {
     body: JSON.stringify({ action, ...data }),
   }), { params: Promise.resolve({ id: imageId }) });
   const read = async () => (await helper.publicCaseTeasers([parent.id])).get(parent.id);
-  return { tables, stored, reads, post, read, photo };
+  return { tables, stored, reads, post, read, photo, previews: () => helper.casePhotoPreviews(parent.id) };
 }
 
 for (const role of [null, "editor", "researcher", "member"]) test(`no teaser management for ${role}`, async () => {
@@ -133,4 +133,33 @@ for (const [name, change] of [
   change(f);
   assert.equal(await f.read(), undefined);
   assert.equal(f.reads.filter(k => k === "original").length, 1);
+});
+
+test("case-only approval cannot publish to the archive or change slots", async () => {
+  const f = fixture();
+  f.photo.is_public_teaser = false;
+  assert.equal((await f.post("preview", { slot: 3 })).status, 400);
+  const preview = await (await f.post("preview", { slot: 2 })).json();
+  const confirm = { ...preview, confirmed: true };
+  assert.equal((await f.post("approve", { ...confirm, slot: 1 })).status, 409);
+  assert.equal(f.stored.size, 1);
+  assert.equal((await f.post("approve", { ...confirm, slot: 2 })).status, 200);
+  assert.equal(await f.read(), undefined);
+  assert.equal((await f.previews()).length, 1);
+  const row = f.tables.photo_teaser_reviews[0];
+  const primaryVersion = "55555555-5555-4555-8555-555555555555";
+  const key = "public-photo-derivatives/v1/" + primaryVersion + ".webp";
+  const bytes = Buffer.from(preview.preview, "base64");
+  f.stored.set(key, bytes);
+  f.tables.photo_teaser_reviews.push({
+    ...row, slot: 1, version: primaryVersion, image_id: "primary",
+    case_images: { ...f.photo, id: "primary", is_public_teaser: true },
+  });
+  assert.equal((await f.previews()).length, 2);
+  assert.deepEqual(Buffer.from(await f.read()), bytes);
+  f.stored.set(key, original);
+  assert.equal(await f.read(), undefined);
+  assert.equal((await f.previews()).length, 1);
+  f.stored.delete("public-photo-derivatives/v1/" + version + ".webp");
+  assert.deepEqual(await f.previews(), []);
 });
