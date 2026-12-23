@@ -34,14 +34,14 @@ export async function sourceMatches(key: string, etag: string) {
   return head.ETag === etag;
 }
 
-export async function approvedVersion(caseId: string) {
+export async function approvedVersions(caseId: string) {
   const { data, error } = await supabaseAdmin.from("photo_teaser_reviews")
-    .select("version,image_id").eq("case_id", caseId).eq("approved", true).maybeSingle();
+    .select("version,image_id,slot").eq("case_id", caseId).eq("approved", true);
   return error ? null : data;
 }
 
 type Decision = {
-  version: string; approved: boolean; approved_at: string; case_id: string; image_id: string;
+  slot: number; version: string; approved: boolean; approved_at: string; case_id: string; image_id: string;
   source_key: string; source_etag: string; digest: string;
   cases: { id: string; case_status: string; published_at: string | null; recording_access_strategy: string };
   case_images: Source & { id: string; case_id: string; is_public_teaser: boolean };
@@ -50,11 +50,20 @@ type Decision = {
 // Request-scoped only. No caller-controlled R2 path, public read endpoint or signed URL.
 // Read all matching decisions in one query and reject missing or ambiguous joins.
 export async function publicCaseTeasers(caseIds: string[]) {
-  const result = new Map<string, Uint8Array>();
+  return (await readPreviews(caseIds, false))[0];
+}
+
+export async function casePhotoPreviews(caseId: string) {
+  const slots = await readPreviews([caseId], true);
+  return slots.map(slot => slot.get(caseId)).filter(bytes => bytes !== undefined);
+}
+
+async function readPreviews(caseIds: string[], includeSecond: boolean) {
+  const result = [new Map<string, Uint8Array>(), new Map<string, Uint8Array>()];
   if (!caseIds.length) return result;
   try {
     const { data, error } = await supabaseAdmin.from("photo_teaser_reviews")
-      .select(`case_id, image_id, version, approved, approved_at, digest, source_key, source_etag,
+      .select(`slot, case_id, image_id, version, approved, approved_at, digest, source_key, source_etag,
         cases!inner(id,case_status,published_at,recording_access_strategy),
         case_images!inner(id,case_id,object_key,mime_type,access_level,is_published,upload_pending,is_disturbing,is_public_teaser)`)
       .eq("approved", true).in("case_id", caseIds).returns<Decision[]>();
@@ -63,11 +72,11 @@ export async function publicCaseTeasers(caseIds: string[]) {
       try {
         const parent = row.cases;
         const photo = row.case_images;
-        if (row.approved !== true || !row.approved_at || !caseIds.includes(row.case_id) ||
+        if ((row.slot !== 1 && !(includeSecond && row.slot === 2)) || row.approved !== true || !row.approved_at || !caseIds.includes(row.case_id) ||
             parent.id !== row.case_id || !publishedCaseIsAvailable(parent) ||
             !["members_only", "free_sample", "fully_free"].includes(parent.recording_access_strategy) ||
             photo.case_id !== row.case_id || photo.id !== row.image_id ||
-            !classified(photo) || photo.is_public_teaser !== true || photo.object_key !== row.source_key ||
+            !classified(photo) || photo.is_public_teaser !== (row.slot === 1) || photo.object_key !== row.source_key ||
             !await sourceMatches(photo.object_key, row.source_etag)) return;
         const { Body, ContentType, ContentLength } = await r2Client.send(
           new GetObjectCommand({ Bucket, Key: derivativeKey(row.version) }),
@@ -79,7 +88,7 @@ export async function publicCaseTeasers(caseIds: string[]) {
         }
         const bytes = await Body.transformToByteArray();
         if (bytes.length === ContentLength && digest(bytes) === row.digest) {
-          result.set(row.case_id, new Uint8Array(bytes));
+          result[row.slot - 1].set(row.case_id, new Uint8Array(bytes));
         }
       } catch { /* Missing or replaced media must never fall back to the original. */ }
     }));

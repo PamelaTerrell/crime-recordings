@@ -17,7 +17,7 @@ import { membershipHref, caseContinuationLinks, parseCaseIntent, signInHref } fr
 import CaseImageGallery from "./case-image-gallery";
 import CaseDocuments from "./case-documents";
 import PublicCaseTeaser from "@/app/_components/public-case-teaser";
-import { publicCaseTeasers } from "@/lib/public-case-teaser";
+import { casePhotoPreviews } from "@/lib/public-case-teaser";
 import { loadPublishedCaseVisualCounts } from "@/lib/case-image-count";
 
 type PublicCasePageProps = {
@@ -323,9 +323,9 @@ export default async function PublicCasePage({
   const archiveLabel = !singleSection ? "Investigative Case Archive"
     : recordings.length ? "Recorded Evidence Archive"
     : hasVisuals ? "Photographic Evidence Archive" : "Investigative Records Archive";
-  const teaser = singleSection && (publishedImageCount ?? 0) > 0
-    ? (await publicCaseTeasers([caseItem.id])).get(caseItem.id)
-    : null;
+  const previews = (publishedImageCount ?? 0) > 0
+    ? await casePhotoPreviews(caseItem.id)
+    : [];
   const signIn = caseIntent ? signInHref({ next: "case", caseIntent }) : "/login";
   const recordingLinks = caseContinuationLinks(caseItem.slug, "recordings");
   const photographLinks = caseContinuationLinks(caseItem.slug, "photographs");
@@ -384,38 +384,51 @@ export default async function PublicCasePage({
               </div>
             </div>
             {collections.length > 0 && (
-              <nav aria-label="Explore case materials" className="divide-y divide-[#c8a66a]/25 border-y border-[#c8a66a]/50">
-                {collections.map(({ section, count, label }) => (
-                  <a
-                    key={section}
-                    href={`#case-${section}`}
-                    className="group flex min-h-16 items-center justify-between gap-3 py-3 text-[#f4f1e9] hover:text-[#e1c58f] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f]"
-                  >
-                    {teaser && section === "photographs" && (
-                      <PublicCaseTeaser key={caseItem.slug} bytes={teaser} />
-                    )}
-                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                      <span className={singleSection ? "block font-serif text-5xl leading-none text-[#e1c58f] sm:text-6xl" : "mr-3 font-serif text-3xl text-[#e1c58f]"}>
-                        {count?.toLocaleString("en-US")}
-                      </span>{" "}
-                      <span className="text-base sm:text-lg">
-                        {label}{count === 1 ? "" : "s"}
+              <div className="min-w-0">
+                {previews.length > 0 && (
+                  <figure className="mb-4">
+                    <figcaption className="mb-3 flex items-center gap-3 text-xs font-bold uppercase tracking-[0.16em] text-[#e1c58f]">
+                      <span className="h-px w-7 bg-[#c8a66a]" aria-hidden="true" />
+                      {previews.length === 1 ? "Photo preview" : "Photo previews"}
+                    </figcaption>
+                    <div className={previews.length === 2 ? "grid grid-cols-2 gap-2 sm:gap-3" : "mx-auto max-w-[480px]"}>
+                      {previews.map((bytes, index) => (
+                        <PublicCaseTeaser key={caseItem.slug + index} bytes={bytes}
+                          alt={`Public photograph ${index + 1} of ${previews.length} from ${caseItem.title}`} />
+                      ))}
+                    </div>
+                  </figure>
+                )}
+                <nav aria-label="Explore case materials" className="divide-y divide-[#c8a66a]/25 border-y border-[#c8a66a]/50">
+                  {collections.map(({ section, count, label }) => (
+                    <a
+                      key={section}
+                      href={`#case-${section}`}
+                      className="group flex min-h-16 items-center justify-between gap-3 py-3 text-[#f4f1e9] hover:text-[#e1c58f] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e1c58f]"
+                    >
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                        <span className={singleSection ? "block font-serif text-5xl leading-none text-[#e1c58f] sm:text-6xl" : "mr-3 font-serif text-3xl text-[#e1c58f]"}>
+                          {count?.toLocaleString("en-US")}
+                        </span>{" "}
+                        <span className="text-base sm:text-lg">
+                          {label}{count === 1 ? "" : "s"}
+                        </span>
+                        {section === "photographs" && (publishedImageCount ?? 0) > 0 && publishedExhibitCount ? (
+                          <span className="mt-1 block text-sm text-[#c8cbd0]">
+                            {publishedExhibitCount.toLocaleString("en-US")} photographic PDF {publishedExhibitCount === 1 ? "exhibit" : "exhibits"}
+                          </span>
+                        ) : null}
+                        {singleSection && (
+                          <span className="mt-2 block text-sm font-medium text-[#e1c58f] group-hover:underline">
+                            Explore {section === "photographs" ? "collection" : section}
+                          </span>
+                        )}
                       </span>
-                      {section === "photographs" && (publishedImageCount ?? 0) > 0 && publishedExhibitCount ? (
-                        <span className="mt-1 block text-sm text-[#c8cbd0]">
-                          {publishedExhibitCount.toLocaleString("en-US")} photographic PDF {publishedExhibitCount === 1 ? "exhibit" : "exhibits"}
-                        </span>
-                      ) : null}
-                      {singleSection && (
-                        <span className="mt-2 block text-sm font-medium text-[#e1c58f] group-hover:underline">
-                          Explore {section === "photographs" ? "collection" : section}
-                        </span>
-                      )}
-                    </span>
-                    <span aria-hidden="true" className="text-xl text-[#c8a66a]">↓</span>
-                  </a>
-                ))}
-              </nav>
+                      <span aria-hidden="true" className="text-xl text-[#c8a66a]">↓</span>
+                    </a>
+                  ))}
+                </nav>
+              </div>
             )}
           </div>
 

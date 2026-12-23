@@ -24,9 +24,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         request.headers.get("content-type") !== "application/json") return fail(403);
     const { id } = await params;
     const body = await request.json();
-    const { action, revision } = body;
+    const { action, revision, slot = 1 } = body;
+    if (slot !== 1 && slot !== 2) return fail(400);
     if (!versionId.test(id) || !["preview", "approve", "withdraw"].includes(action)) return fail(400);
-    const args = { action, actor: user.id, target: id, revision: null, source: null, etag: null, fingerprint: null };
+    const args = { action, position_id: slot, actor: user.id, target: id, revision: null, source: null, etag: null, fingerprint: null };
     if (action === "withdraw") {
       if (!versionId.test(revision)) return fail(400);
       const result = await supabaseAdmin.rpc("review_photo_teaser", { ...args, revision });
@@ -69,7 +70,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         typeof body.preview !== "string" || body.preview.length > 350000) return fail(400);
     const bytes = Buffer.from(body.preview, "base64");
     const { data: pending, error: reviewError } = await supabaseAdmin.from("photo_teaser_reviews")
-      .select("source_key,source_etag,digest,created_at").eq("version", revision)
+      .select("source_key,source_etag,digest,created_at").eq("version", revision).eq("slot", slot)
       .eq("reviewer", user.id).eq("image_id", id).eq("case_id", photo.case_id)
       .eq("approved", false).maybeSingle();
     if (reviewError || !pending || pending.source_key !== Key ||
