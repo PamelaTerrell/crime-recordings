@@ -861,7 +861,7 @@ export default async function CasesArchivePage({
                       className="group block overflow-hidden border border-white/10 bg-[#0d1218] transition hover:border-[#c8a66a]/35 hover:bg-[#111821] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8a66a]"
                       aria-label={`Open ${caseItem.title}`}
                     >
-                      <article className="grid sm:grid-cols-[clamp(10rem,28vw,13.75rem)_minmax(0,1fr)] xl:grid-cols-[56px_220px_minmax(280px,1.4fr)_minmax(160px,0.65fr)_minmax(150px,0.62fr)_minmax(150px,0.62fr)_42px] xl:items-center">
+                      <article className="grid items-center sm:grid-cols-[clamp(12rem,32vw,16rem)_minmax(0,1fr)] xl:grid-cols-[56px_220px_minmax(280px,1.4fr)_minmax(160px,0.65fr)_minmax(150px,0.62fr)_minmax(150px,0.62fr)_42px]">
                         {/* NUMBER */}
                         <div className="hidden px-5 font-serif text-lg text-[#8d744b] xl:block">
                           {String(
@@ -873,7 +873,7 @@ export default async function CasesArchivePage({
                         </div>
 
                         {/* THUMBNAIL */}
-                        <div className="relative overflow-hidden bg-black md:min-h-full">
+                        <div className="relative aspect-video w-full overflow-hidden bg-[#090c10] sm:aspect-[4/3]">
                           {caseThumbnailUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
@@ -883,10 +883,10 @@ export default async function CasesArchivePage({
                               alt={`${caseItem.title} case archive thumbnail`}
                               loading="lazy"
                               decoding="async"
-                              className="aspect-video h-full min-h-[155px] w-full object-cover transition duration-300 group-hover:scale-[1.025] md:aspect-auto"
+                              className="absolute inset-0 size-full object-contain"
                             />
                           ) : (
-                            <div className="grid aspect-video min-h-[155px] place-items-center bg-[#090c10] px-6 text-center md:aspect-auto md:h-full">
+                            <div className="grid h-full place-items-center px-6 text-center">
                               <div>
                                 <span className="font-serif text-2xl text-[#8d744b]">
                                   CR
@@ -899,20 +899,14 @@ export default async function CasesArchivePage({
                               </div>
                             </div>
                           )}
-
-                          <span className="absolute left-3 top-3 border border-white/15 bg-black/75 px-2 py-1 font-serif text-sm text-[#c8a66a] backdrop-blur-sm xl:hidden">
-                            {String(
-                              index + 1,
-                            ).padStart(
-                              2,
-                              "0",
-                            )}
-                          </span>
                         </div>
 
                         {/* CASE */}
-                        <div className="min-w-0 px-5 py-6 md:px-6">
-                          <div className="mb-3 flex flex-wrap items-center gap-2">
+                        <div className="min-w-0 px-4 py-4 sm:px-5">
+                          <div className="mb-2 flex flex-wrap items-center gap-2">
+                            <span className="font-serif text-sm text-[#c8a66a] xl:hidden">
+                              {String(index + 1).padStart(2, "0")}
+                            </span>
                             {caseItem.is_featured ? (
                               <span className="border border-[#c8a66a]/60 bg-[#c8a66a]/10 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.1em] text-[#e1c58f]">
                                 Featured
@@ -939,96 +933,100 @@ export default async function CasesArchivePage({
                             ) : null}
                           </div>
 
-                          <h3 className="m-0 font-serif text-2xl font-medium leading-tight tracking-[-0.02em] text-[#f4f1e9] transition group-hover:text-[#e1c58f] md:text-3xl">
+                          <h3 className="m-0 font-serif text-2xl font-medium leading-tight tracking-[-0.02em] text-[#f4f1e9] transition group-hover:text-[#e1c58f] md:text-[1.625rem]">
                             {
                               caseItem.title
                             }
                           </h3>
 
                           {caseItem.subtitle ? (
-                            <p className="mt-2 line-clamp-2 text-sm leading-6 text-[#a8adb5]">
+                            <p className="mt-1.5 line-clamp-2 text-sm leading-5 text-[#a8adb5]">
                               {
                                 caseItem.subtitle
                               }
                             </p>
                           ) : caseItem.summary ? (
-                            <p className="mt-2 line-clamp-2 text-sm leading-6 text-[#8f959e]">
+                            <p className="mt-1.5 line-clamp-2 text-sm leading-5 text-[#8f959e]">
                               {
                                 caseItem.summary
                               }
                             </p>
                           ) : null}
 
-                          {/* MOBILE META */}
-                          <div className="mt-5 grid gap-4 border-t border-white/10 pt-4 text-sm md:grid-cols-2 xl:hidden">
-                            <div>
-                              <span className="block text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#666d76]">
-                                Location
-                              </span>
+                          <span aria-hidden="true" className="mt-3 block text-xs font-medium text-[#e1c58f] group-hover:underline xl:hidden">
+                            Explore case →
+                          </span>
+                        </div>
 
-                              <span className="mt-1 block text-[#c8cbd0]">
+                        {/* MOBILE META */}
+                        <div className="col-span-full grid grid-cols-2 gap-x-3 gap-y-2 border-t border-white/10 px-4 py-3 text-sm sm:grid-cols-[1fr_1fr_2fr] sm:px-5 xl:hidden">
+                          <div>
+                            <span className="block text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#969ca5]">
+                              Location
+                            </span>
+
+                            <span className="mt-1 block text-[#c8cbd0]">
+                              {
+                                location
+                              }
+                            </span>
+                          </div>
+
+                          <div>
+                            <span className="block text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#969ca5]">
+                              Incident
+                              date
+                            </span>
+
+                            <span className="mt-1 block text-[#c8cbd0]">
+                              {formatDate(
+                                caseItem.incident_date,
+                              )}
+                            </span>
+                          </div>
+
+                          <div className="col-span-2 sm:col-span-1">
+                            <span className="block text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#969ca5]">
+                              Archive
+                            </span>
+
+                            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#a8adb5]">
+                              <span>
                                 {
-                                  location
-                                }
-                              </span>
-                            </div>
-
-                            <div>
-                              <span className="block text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#666d76]">
-                                Incident
-                                date
+                                  recordingCount
+                                }{" "}
+                                {recordingCount ===
+                                1
+                                  ? "recording"
+                                  : "recordings"}
                               </span>
 
-                              <span className="mt-1 block text-[#c8cbd0]">
-                                {formatDate(
-                                  caseItem.incident_date,
-                                )}
-                              </span>
-                            </div>
-
-                            <div className="md:col-span-2">
-                              <span className="block text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#666d76]">
-                                Archive
+                              <span className="text-[#e1c58f]">
+                                {
+                                  imageCount
+                                }{" "}
+                                {imageCount ===
+                                1
+                                  ? "image"
+                                  : "images"}
                               </span>
 
-                              <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-xs text-[#a8adb5]">
-                                <span>
-                                  {
-                                    recordingCount
-                                  }{" "}
-                                  {recordingCount ===
-                                  1
-                                    ? "recording"
-                                    : "recordings"}
-                                </span>
+                              <span>
+                                {
+                                  documentCount
+                                }{" "}
+                                {documentCount ===
+                                1
+                                  ? "document"
+                                  : "documents"}
+                              </span>
 
-                                <span className="text-[#e1c58f]">
-                                  {
-                                    imageCount
-                                  }{" "}
-                                  {imageCount ===
-                                  1
-                                    ? "image"
-                                    : "images"}
-                                </span>
-
-                                <span>
-                                  {
-                                    documentCount
-                                  }{" "}
-                                  {documentCount ===
-                                  1
-                                    ? "document"
-                                    : "documents"}
-                                </span>
-
-                                <span className="text-[#666d76]">
-                                  {
-                                    archiveFileCount
-                                  }{" "}
-                                  total
-                                </span>
-                              </div>
+                              <span className="text-[#969ca5]">
+                                {
+                                  archiveFileCount
+                                }{" "}
+                                total
+                              </span>
                             </div>
                           </div>
                         </div>
