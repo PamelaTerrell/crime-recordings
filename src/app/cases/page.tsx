@@ -522,21 +522,14 @@ export default async function CasesArchivePage({
       }
     }
 
-    /*
-     * EXPLICIT CASE-IMAGE TEASERS
-     *
-     * These intentionally approved image
-     * objects take priority over recording
-     * teasers. The object key remains in this
-     * Server Component and is used only to
-     * produce the signed archive-card URL.
-     */
+    // Photo designations are not permission to sign original evidence.
+    // Reserve these cards for the neutral fallback, even if a recording exists.
     const {
       data: imageTeasers,
       error: imageTeasersError,
     } = await supabaseAdmin
       .from("case_images")
-      .select("case_id, object_key")
+      .select("case_id")
       .in("case_id", caseIds)
       .eq("is_published", true)
       .eq("is_public_teaser", true);
@@ -548,12 +541,7 @@ export default async function CasesArchivePage({
     }
 
     for (const teaser of imageTeasers ?? []) {
-      if (teaser.object_key) {
-        thumbnailObjectKeys.set(
-          teaser.case_id,
-          teaser.object_key,
-        );
-      }
+      thumbnailObjectKeys.delete(teaser.case_id);
     }
 
     caseThumbnailUrls = await createCaseThumbnailUrls(
