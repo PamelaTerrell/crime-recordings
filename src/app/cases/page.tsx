@@ -526,7 +526,7 @@ export default async function CasesArchivePage({
     }
 
     // Photo designations are not permission to sign original evidence.
-    // Reserve these cards for the neutral fallback, even if a recording exists.
+    // Only a verified photo derivative takes priority over an eligible recording cover.
     const {
       data: imageTeasers,
       error: imageTeasersError,
@@ -541,10 +541,6 @@ export default async function CasesArchivePage({
       throw new Error(
         `Unable to load case-image teaser thumbnails: ${imageTeasersError.message}`,
       );
-    }
-
-    for (const teaser of imageTeasers ?? []) {
-      thumbnailObjectKeys.delete(teaser.case_id);
     }
 
     [caseThumbnailUrls, photoPreviews] = await Promise.all([
