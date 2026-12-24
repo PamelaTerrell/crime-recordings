@@ -517,7 +517,8 @@ export default async function PublicCasePage({
             <div className={hasLockedRecordings ? "mt-3 grid gap-7" : "mt-8 grid gap-7"}>
               {recordings.map(
                 (recording, index) => {
-                  const showThumbnail = recording.access_level === "public" || hasCaseAccess;
+                  // The published catalog authorizes thumbnails independently of playback.
+                  const showThumbnail = Boolean(recording.thumbnail_url);
                   const formattedDuration =
                     formatDuration(
                       recording.duration_seconds,

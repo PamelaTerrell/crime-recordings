@@ -58,6 +58,7 @@ function fixture(options = {}) {
     const rows = () => {
       if (options.queryError === table) return { data: null, error: { message: "INTERNAL SECRET DETAIL" } };
       let data = table === "cases" ? (options.missingCase ? [] : [parent]) :
+        table === "public_recording_catalog" ? (options.recordings ?? []) :
         table === "case_documents" ? (options.missingDocument ? [] : [document]) :
         table === "case_purchases" ? purchases : ["recordings", "case_images"].includes(table) ? [media] : table === "user_roles" && options.role ? [{ user_id: user.id, role: options.role }] : table === "subscriptions" ? subscriptions : table === "public_case_document_catalog" ? catalog : [];
       for (const [kind, field, value] of item.filters) {
@@ -503,3 +504,36 @@ for (const kind of ["document", "image", "recording"]) {
     });
   }
 }
+
+test("published audio and video thumbnails remain visible to guests without unlocking playback", async () => {
+  const recordings = ["audio/mpeg", "video/mp4"].map((mime_type, i) => ({
+    id: `33333333-3333-4333-8333-33333333333${i}`, case_id: caseId, title: "Sample " + i,
+    recording_type: "interview", access_level: "member", mime_type, duration_seconds: 120,
+  }));
+  const f = fixture({ user: null, subscription: null, recordings });
+  const players = [];
+  f.mocks["./public-media-player"].default = props => { players.push(props); return null; };
+  const page = load("src/app/cases/[slug]/page.tsx", f.mocks);
+  const html = renderToStaticMarkup(await page.default({ params: Promise.resolve({ slug: "sample" }) }));
+  for (const row of recordings) {
+    assert.ok(html.includes(`src="/api/public/recordings/${row.id}/thumbnail"`));
+    const player = players.find(item => item.recordingId === row.id);
+    assert.equal(player.hasContentAccess, false);
+    assert.equal(player.accessLevel, "member");
+  }
+  assert.equal(f.signatures.length, 0);
+});
+
+test("an unapproved photo designation cannot suppress an authorized archive recording thumbnail", async () => {
+  const f = fixture({ user: null, subscription: null, media: {
+    thumbnail_object_key: "assigned.jpg", is_public_teaser: true, access_level: "member",
+  } });
+  const session = await f.mocks["@/lib/supabase/server"].createClient();
+  session.rpc = async () => ({ data: [] });
+  f.mocks["@/lib/public-case-teaser"].publicCaseTeasers = async () => new Map();
+  const page = load("src/app/cases/page.tsx", f.mocks);
+  const html = renderToStaticMarkup(await page.default({ searchParams: Promise.resolve({}) }));
+  assert.deepEqual(f.signatures.map(item => item.input.Key), ["assigned.jpg"]);
+  assert.match(html, /case archive thumbnail/);
+  assert.doesNotMatch(html, /private\/synthetic/);
+});
