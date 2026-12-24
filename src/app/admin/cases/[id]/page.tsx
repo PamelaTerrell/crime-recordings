@@ -1,5 +1,6 @@
 import { approvedVersions } from "@/lib/public-case-teaser";
 import { hasVerifiedAdministrator } from "@/lib/admin-content-access";
+import PreviewSuggestions from "./preview-suggestions";
 import ImageBulkEdit from "./images/image-bulk-edit";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -157,6 +158,13 @@ export default async function AdminCasePage({
       `Unable to load case images: ${caseImagesError.message}`,
     );
   }
+
+  // The management list is editorially sorted and can be paginated.
+  const suggestions = approval && approval.length < 2 && caseImages?.length
+    ? await supabase.from("case_images").select("id,title,is_published")
+        .eq("case_id", caseItem.id).eq("upload_pending", false)
+        .order("created_at").order("id").limit(2)
+    : null;
 
   const {
     data: caseDocuments,
@@ -465,6 +473,16 @@ export default async function AdminCasePage({
             Add images
           </Link>
         </div>
+
+        {approval && suggestions?.data?.length ? (
+          <PreviewSuggestions
+            key={JSON.stringify([caseItem.id, suggestions.data, approval])}
+            photos={suggestions.data}
+            approvals={approval}
+            recordingId={recordings?.find(row => row.is_public_teaser)?.id ?? null}
+            published={caseItem.case_status === "published"}
+          />
+        ) : null}
 
         {canBulkEditImages && caseImages?.length ? (
           <ImageBulkEdit caseId={caseItem.id} images={caseImages.map(({ id, title }) => ({ id, title }))} />

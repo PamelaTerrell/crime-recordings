@@ -11,7 +11,7 @@ const parent = { id: "parent", case_status: "published", published_at: "2020-01-
 const source = { id: imageId, case_id: parent.id, object_key: "original", access_level: "member", upload_pending: false,
   is_disturbing: true, is_published: true, is_public_teaser: true, mime_type: "image/jpeg" };
 
-function fixture(role = "admin") {
+function fixture(role = "admin", interruptSecond = false) {
   const stored = new Map([["original", original]]);
   const reads = [];
   const photo = { ...source };
@@ -28,6 +28,16 @@ function fixture(role = "admin") {
       };
     },
     async rpc(name, args) {
+      if (name === "approve_suggested_previews") {
+        assert.equal(args.actor, "staff");
+        assert.equal(args.parent_id, parent.id);
+        assert.deepEqual(args.revisions, tables.photo_teaser_reviews.map(row => row.version));
+        for (const row of tables.photo_teaser_reviews) {
+          assert(stored.has("public-photo-derivatives/v1/" + row.version + ".webp"));
+          Object.assign(row, { approved: true, approved_at: new Date().toISOString() });
+        }
+        return { data: args.revisions.length };
+      }
       assert.equal(name, "review_photo_teaser");
       if (args.action === "preview") tables.photo_teaser_reviews = [{
         slot: args.position_id, case_id: parent.id, reviewer: "staff", image_id: imageId, approved: false, version,
@@ -44,7 +54,9 @@ function fixture(role = "admin") {
     if (Body) {
       assert.equal(command.input.IfNoneMatch, "*");
       assert.equal(command.input.CacheControl, "private, no-store");
-      assert.equal(Key, "public-photo-derivatives/v1/" + version + ".webp");
+      const keys = tables.photo_teaser_reviews.map(row => "public-photo-derivatives/v1/" + row.version + ".webp");
+      assert(keys.includes(Key));
+      if (interruptSecond && Key === keys[1]) throw Error("Simulated second write failure");
       stored.set(Key, Body);
       return {};
     }
@@ -74,7 +86,7 @@ function fixture(role = "admin") {
 
 for (const role of [null, "editor", "researcher", "member"]) test(`no teaser management for ${role}`, async () => {
   const f = fixture(role);
-  for (const action of ["preview", "approve", "withdraw"]) assert.equal((await f.post(action)).status, role ? 403 : 401);
+  for (const action of ["preview", "approve", "withdraw", "approveSuggestions"]) assert.equal((await f.post(action)).status, role ? 403 : 401);
   assert.deepEqual(f.reads, []);
 });
 
@@ -163,3 +175,42 @@ test("case-only approval cannot publish to the archive or change slots", async (
   f.stored.delete("public-photo-derivatives/v1/" + version + ".webp");
   assert.deepEqual(await f.previews(), []);
 });
+
+test("suggestions require an explicit confirmation for each distinct position", async () => {
+  const f = fixture();
+  const first = await (await f.post("preview")).json();
+  const item = { ...first, slot: 1, id: imageId, confirmed: true };
+  const second = { ...item, slot: 2, id: "22222222-2222-4222-8222-222222222222" };
+  for (const items of [[], [item, item], [item, { ...second, confirmed: false }],
+    [{ ...item, confirmed: false }], [item, { ...second, slot: 1 }]]) {
+    assert.equal((await f.post("approveSuggestions", { items })).status, 400);
+  }
+  assert.equal((await f.post("approveSuggestions", { items: [item, second] })).status, 409);
+  assert.equal(f.stored.size, 1);
+  assert.equal(await f.read(), undefined);
+});
+
+for (const interrupt of [false, true]) test(
+  interrupt ? "a failed second write publishes neither suggestion" : "one approval submits both reviewed copies together",
+  async () => {
+    const f = fixture("admin", interrupt);
+    const preview = await (await f.post("preview")).json();
+    const second = { ...f.photo, id: "55555555-5555-4555-8555-555555555555", is_public_teaser: false, object_key: "second" };
+    f.tables.case_images.push(second);
+    f.stored.set("second", original);
+    const revision = "66666666-6666-4666-8666-666666666666";
+    f.tables.photo_teaser_reviews.push({
+      ...f.tables.photo_teaser_reviews[0], slot: 2, version: revision, image_id: second.id,
+      case_images: second, source_key: second.object_key,
+    });
+    const items = [
+      { ...preview, slot: 1, confirmed: true, id: imageId },
+      { ...preview, revision, slot: 2, confirmed: true, id: second.id },
+    ];
+    const response = await f.post("approveSuggestions", { items });
+    assert.equal(response.status, interrupt ? 503 : 200);
+    assert.equal((await f.previews()).length, interrupt ? 0 : 2);
+    assert.equal(Boolean(await f.read()), !interrupt);
+    assert.equal(f.tables.photo_teaser_reviews.filter(row => row.approved).length, interrupt ? 0 : 2);
+  },
+);
