@@ -93,8 +93,9 @@ export default async function AdminLayout({
           </div>
         </div>
 
-        <nav className="admin-nav" aria-label="Administration">
+        <nav className="admin-nav" style={{ flexWrap: "wrap" }} aria-label="Administration">
           <Link href="/admin">Dashboard</Link>
+          {role === "admin" && <Link href="/admin/homepage">Homepage Management</Link>}
           {role === "admin" && <Link href="/admin/unsolved">Unsolved Cases</Link>}
           {role === "admin" ? <Link href="/admin/purchases">Case purchases</Link> : null}
           
