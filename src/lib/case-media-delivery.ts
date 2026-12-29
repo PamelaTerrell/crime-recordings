@@ -23,7 +23,7 @@ export function mediaFailure(status: number, error: string, extra = {}) {
   return NextResponse.json({ error, ...extra }, { status, headers });
 }
 
-export async function deliverCaseMedia(kind: "recording" | "image", id: string, download = false) {
+export async function deliverCaseMedia(kind: "recording" | "image", id: string, download = false, homepage = false) {
   try {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
       return mediaFailure(400, "A valid media ID is required.");
@@ -40,6 +40,9 @@ export async function deliverCaseMedia(kind: "recording" | "image", id: string, 
       .select("id,case_status,published_at,recording_access_strategy").eq("id", media.case_id).maybeSingle();
     if (parentError) return mediaFailure(500, "The media could not be prepared.");
     if (!parent || !publishedCaseIsAvailable(parent)) return mediaFailure(404, "The media could not be found.");
+    if (homepage && (media.access_level !== "public" || !media.mime_type?.startsWith("video/"))) {
+      return mediaFailure(404, "Video unavailable.");
+    }
     const isPublic = publicCaseMedia(parent, kind, media.access_level);
     if (!isPublic && media.access_level !== "member") return mediaFailure(403, "This media is not currently available.");
     let access = null;

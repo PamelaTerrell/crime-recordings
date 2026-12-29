@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { preview } from "./homepage-preview";
+import { preview as original } from "./homepage-preview";
 import styles from "./home.module.css";
 
 // Mounted only after the visitor requests playback and the endpoint authorizes it.
@@ -11,7 +11,8 @@ function playRequestedPreview(element: HTMLVideoElement | null) {
   void element.play().catch(() => {}); // Native controls remain available.
 }
 
-export default function HomepageFeaturedVideo({ title }: { title: string }) {
+export default function HomepageFeaturedVideo({ title, recordingId }: { title: string; recordingId: string }) {
+  const preview = recordingId === original.recordingId ? original : { recordingId, start: 0, end: 10 };
   const [posterFailed, setPosterFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [source, setSource] = useState("");
@@ -23,7 +24,7 @@ export default function HomepageFeaturedVideo({ title }: { title: string }) {
       const response = await fetch("/api/public/recordings/playback-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recordingId: preview.recordingId }),
+        body: JSON.stringify({ recordingId, homepage: true }),
       });
       if (!response.ok) throw new Error();
       const { playbackUrl } = await response.json();
@@ -67,7 +68,7 @@ export default function HomepageFeaturedVideo({ title }: { title: string }) {
             // Keep the public catalog check on each load, outside the image optimizer cache.
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={`/api/public/recordings/${preview.recordingId}/thumbnail`}
+              src={`/api/public/recordings/${preview.recordingId}/thumbnail?homepage=1`}
               alt=""
               fetchPriority="high"
               onError={() => setPosterFailed(true)}

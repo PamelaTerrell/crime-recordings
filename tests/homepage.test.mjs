@@ -27,7 +27,11 @@ const recording = { id: preview.recordingId, title: "Public interview", case_id:
 function database(cases, recordings) {
   return {
     from(table) {
-      let rows = { cases, recordings }[table];
+      let rows = { cases, recordings,
+        homepage_feature: [{ singleton: true, recording_id: preview.recordingId }],
+        homepage_videos: recordings.filter(row => row.is_published && row.access_level === "public")
+          .map(row => ({ id: row.id, case_id: row.case_id, title: row.title, case_title: parent.title, slug: parent.slug })),
+      }[table];
       return {
         select() { return this; },
         eq(key, value) { rows = rows.filter(row => row[key] === value); return this; },
@@ -46,7 +50,8 @@ for (const state of ["anonymous", "signed-in", "subscriber", "unknown"]) {
     const db = database([parent, { ...parent, id: "later", title: "Embargoed", published_at: "2999-01-01" }], [recording]);
     db.auth = { getUser: () => ({ data: { user: state === "anonymous" ? null : { id: "user" } } }) };
     db.rpc = () => ({ data: [] });
-    const { default: Home } = load("src/app/page.tsx", {
+    const mocks = {
+      "@/lib/homepage": load("src/lib/homepage.ts", { "@/lib/supabase/admin": { supabaseAdmin: db } }),
       "@/lib/supabase/server": { createClient: () => db },
       "@/lib/case-document-access": { ...access, async loadDocumentMembership() {
         if (state === "unknown") throw Error("Unavailable");
@@ -64,6 +69,9 @@ for (const state of ["anonymous", "signed-in", "subscriber", "unknown"]) {
       "./home.module.css": {},
       "next/link": ({ href, children }) => React.createElement("a", { href }, children),
       "next/image": () => null,
+    };
+    const { default: Home } = load("src/app/page.tsx", {
+      ...mocks, "./home-hero": load("src/app/home-hero.tsx", mocks).default,
     });
     const html = renderToStaticMarkup(await Home());
     assert.doesNotMatch(html, /Embargoed|private-key|X-Amz-Signature|<video/);
@@ -78,6 +86,7 @@ for (const state of ["anonymous", "signed-in", "subscriber", "unknown"]) {
     assert.equal(html.includes('href="/membership"'), offer);
     assert.equal(html.includes('href="/account"'), !offer);
     assert.equal(html.includes("$2.99"), offer);
+    if (offer) assert.ok(html.indexOf("$2.99") < html.indexOf("Original public recording"));
     for (const unavailable of [{ access_level: "member" }, { is_published: false }]) {
       db.from = database([parent], [{ ...recording, ...unavailable }]).from;
       const fallback = renderToStaticMarkup(await Home());
@@ -152,4 +161,39 @@ test("checkout measures only handoffs and never depends on analytics", async t =
       }],
     ] : []);
   }
+});
+
+test("homepage writes recheck administrator assurance, case and eligibility, then invalidate both pages", async () => {
+  let admin = false;
+  const changes = [], paths = [];
+  const table = {
+    upsert: item => { changes.push(item); return {}; },
+    delete: () => ({ eq: (key, value) => { changes.push([key, value]); return {}; } }),
+  };
+  const { saveFeature } = load("src/app/admin/homepage/actions.ts", {
+    "next/cache": { revalidatePath: path => paths.push(path) },
+    "@/lib/admin-content-access": { hasVerifiedAdministrator: () => admin },
+    "@/lib/supabase/server": { createClient: () => ({}) },
+    "@/lib/supabase/admin": { supabaseAdmin: { from(name) {
+      assert.equal(name, "homepage_feature");
+      return table;
+    } } },
+    "@/lib/homepage": { videos: () => database([parent], [recording]).from("homepage_videos") },
+  });
+  const draft = { id: recording.id, caseId: parent.id, heading: " Title ", description: " " };
+  assert.ok(await saveFeature(draft));
+  assert.ok(await saveFeature(null));
+  admin = true;
+  assert.ok(await saveFeature({ ...draft, caseId: "other" }));
+  assert.ok(await saveFeature({ ...draft, id: "private" }));
+  assert.ok(await saveFeature({ ...draft, heading: "x".repeat(121) }));
+  assert.deepEqual(changes, []);
+  assert.deepEqual(paths, []);
+  assert.equal(await saveFeature(draft), null);
+  assert.equal(await saveFeature(null), null);
+  assert.deepEqual(changes, [
+    { singleton: true, recording_id: recording.id, heading: "Title", description: null },
+    ["singleton", true],
+  ]);
+  assert.deepEqual(paths, ["/", "/admin/homepage", "/", "/admin/homepage"]);
 });

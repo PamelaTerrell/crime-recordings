@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import HomepageFeaturedVideo from "./homepage-featured-video";
+import HomeHero from "./home-hero";
 import HomeLink from "./_components/home-link";
 import SiteHeader from "./_components/site-header";
 import SiteFooter from "./_components/site-footer";
@@ -10,7 +10,7 @@ import Image from "next/image";
 import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { loadDocumentMembership, publishedCaseIsAvailable } from "@/lib/case-document-access";
 import { unsolvedCases } from "./unsolved/cases";
-import { preview } from "./homepage-preview";
+import { currentFeature } from "@/lib/homepage";
 import styles from "./home.module.css";
 
 const siteUrl = "https://www.crimerecordings.com";
@@ -110,7 +110,7 @@ function Cases({ items, recent = false }: { items: ArchiveCase[]; recent?: boole
 
 export default async function Home() {
   const db = await createClient();
-  const [{ data: { user }, error }, catalog, inventory, video] = await Promise.all([
+  const [{ data: { user }, error }, catalog, inventory, feature] = await Promise.all([
     db.auth.getUser(),
     db.from("cases")
       .select("id, slug, title, location_city, location_state, case_status, published_at, is_featured", { count: "exact" })
@@ -119,10 +119,10 @@ export default async function Home() {
       .order("published_at", { ascending: false }).order("id")
       .returns<ArchiveCase[]>(),
     db.rpc("get_published_case_archive_counts"),
-    db.from("recordings").select("title")
-      .eq("case_id", preview.caseId).eq("id", preview.recordingId)
-      .eq("is_published", true).eq("access_level", "public")
-      .like("mime_type", "video/%").maybeSingle(),
+    currentFeature().catch(() => {
+      console.error("Homepage feature lookup failed");
+      return null;
+    }),
   ]);
 
   const membership = error && !isAuthSessionMissingError(error) ? null
@@ -132,7 +132,7 @@ export default async function Home() {
   const cases = (catalog.data ?? []).filter(item => publishedCaseIsAvailable(item));
   const stats = cases.length && cases.length === catalog.count
     ? archiveStats(cases, inventory.data) : [];
-  const recordingCase = video.data?.title && cases.find(item => item.id === preview.caseId);
+  const recordingCase = cases.find(item => item.id === feature?.video?.case_id);
   // Use editorial flags first, then published archive selections when slots are open.
   const candidates = cases.filter(item => item !== recordingCase);
   const selections = [
@@ -146,58 +146,8 @@ export default async function Home() {
   return (
     <main className={styles.home}>
       <SiteHeader user={user} homepageOffer={offer} />
-      <section className={styles.hero}>
-        <Image className={styles.reels} src="/archive-reels.webp" alt="" width={1536} height={1024}
-          sizes="(max-width: 700px) 100vw, 74vw" preload />
-        <div className={styles.wrap}>
-          <div className={styles.intro}>
-            <p className={styles.label}>The public records archive</p>
-            <h1>Real cases.<br /><em>Original recordings.</em></h1>
-            <p className={styles.lead}>
-              {offer ? (
-                <>
-                  {recordingCase ? "Watch this excerpt for free." : "Explore selected records for free."}{" "}
-                  For <strong>$2.99 a month</strong>, get members-only recordings,
-                  photographs and investigative documents, including new releases.
-                </>
-              ) : "Hear the 911 calls, watch police interviews and read the investigative files behind criminal cases."}
-            </p>
-            <div className={styles.actions}>
-              {offer ? (
-                <>
-                  <HomeLink className={styles.gold} href="/membership" placement="hero">
-                    Become a member <span aria-hidden="true">→</span>
-                  </HomeLink>
-                  <HomeLink className={styles.outline} href="/cases" placement="hero">Browse public records</HomeLink>
-                </>
-              ) : (
-                <>
-                  <HomeLink className={styles.gold} href="/cases" placement="hero">
-                    Explore the archive <span aria-hidden="true">→</span>
-                  </HomeLink>
-                  <Link className={styles.outline} href="/account">My account</Link>
-                </>
-              )}
-            </div>
-            {!offer && (
-              <p className={styles.note}>{membership ? "Your membership is active." : "Check your membership status in My Account."}</p>
-            )}
-          </div>
-          {recordingCase && video.data && (
-            <section className={styles.recording} aria-labelledby="featured-case">
-              <p className={styles.label}>Original public recording</p>
-              <HomepageFeaturedVideo title={video.data.title} />
-              <div className={styles.caption}>
-                <h2 id="featured-case">{recordingCase.title}</h2>
-                <p>{video.data.title}</p>
-                <Link className={styles.more} prefetch={false} href={`/cases/${recordingCase.slug}`}>
-                  Explore the complete case <span aria-hidden="true">→</span>
-                </Link>
-              </div>
-            </section>
-          )}
-        </div>
-      </section>
+      <HomeHero video={recordingCase ? feature?.video : null} offer={offer}
+        active={!!membership?.eligible} heading={feature?.heading} description={feature?.description} />
 
       {stats.length > 0 && (
         <dl className={styles.stats} aria-label="Archive totals including members-only materials">

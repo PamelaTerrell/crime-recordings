@@ -17,11 +17,12 @@ export async function GET(
   try {
     const { id } = await context.params;
 
+    const homepage = new URL(_request.url).searchParams.has("homepage");
     // Only published recordings belonging to published cases
     // are eligible for public thumbnail previews.
     const { data: catalogRecord, error: catalogError } =
       await supabaseAdmin
-        .from("public_recording_catalog")
+        .from(homepage ? "homepage_videos" : "public_recording_catalog")
         .select("id")
         .eq("id", id)
         .maybeSingle();
@@ -66,7 +67,7 @@ export async function GET(
     );
 
     const response = NextResponse.redirect(url);
-    response.headers.set("Cache-Control", headers["Cache-Control"]);
+    response.headers.set("Cache-Control", homepage ? "private, no-store" : headers["Cache-Control"]);
     return response;
   } catch (error) {
     console.error("Public recording thumbnail error:", error);
