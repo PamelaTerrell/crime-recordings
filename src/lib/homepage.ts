@@ -15,10 +15,13 @@ export function videos() {
 
 export async function currentFeature() {
   const { data, error } = await supabaseAdmin.from("homepage_feature")
-    .select("recording_id,heading,description").eq("singleton", true).maybeSingle();
+    .select("recording_id,heading,description,preview_start,preview_duration").eq("singleton", true).maybeSingle();
   if (error) throw error;
   if (!data) return null;
   const result = await videos().eq("id", data.recording_id).maybeSingle<Video>();
   if (result.error) throw result.error;
-  return { video: result.data, heading: data.heading as string | null, description: data.description as string | null };
+  const timing = data.preview_start == null ? null : {
+    start: Number(data.preview_start), duration: Number(data.preview_duration),
+  };
+  return { video: result.data, timing, heading: data.heading as string | null, description: data.description as string | null };
 }

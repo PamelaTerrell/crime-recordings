@@ -17,7 +17,8 @@ function load(path, mocks = {}) {
   return unit.exports;
 }
 
-const { preview } = load("src/app/homepage-preview.ts");
+const timing = load("src/app/homepage-preview.ts");
+const { preview } = timing;
 const access = load("src/lib/case-document-access.ts");
 const parent = { id: preview.caseId, title: "Sample case", slug: "sample",
   published_at: "2020-01-01", case_status: "published" };
@@ -58,9 +59,9 @@ for (const state of ["anonymous", "signed-in", "subscriber", "unknown"]) {
         return { eligible: state === "subscriber" };
       } },
       "./unsolved/cases": { unsolvedCases: [] },
-      "./homepage-preview": { preview },
+      "./homepage-preview": timing,
       "./homepage-featured-video": load("src/app/homepage-featured-video.tsx", {
-        "./homepage-preview": { preview },
+        "./homepage-preview": timing,
         "./home.module.css": {},
       }).default,
       "./_components/home-link": ({ href, children }) => React.createElement("a", { href }, children),
@@ -171,29 +172,67 @@ test("homepage writes recheck administrator assurance, case and eligibility, the
     delete: () => ({ eq: (key, value) => { changes.push([key, value]); return {}; } }),
   };
   const { saveFeature } = load("src/app/admin/homepage/actions.ts", {
+    "../../homepage-preview": timing,
+    "@/lib/video-length": { videoLength: async () => 100 },
     "next/cache": { revalidatePath: path => paths.push(path) },
     "@/lib/admin-content-access": { hasVerifiedAdministrator: () => admin },
     "@/lib/supabase/server": { createClient: () => ({}) },
     "@/lib/supabase/admin": { supabaseAdmin: { from(name) {
+      if (name === "recordings") return database([parent], [recording]).from(name);
       assert.equal(name, "homepage_feature");
       return table;
     } } },
     "@/lib/homepage": { videos: () => database([parent], [recording]).from("homepage_videos") },
   });
-  const draft = { id: recording.id, caseId: parent.id, heading: " Title ", description: " " };
+  const draft = { timing: { start: 40, duration: 60 }, id: recording.id, caseId: parent.id, heading: " Title ", description: " " };
   assert.ok(await saveFeature(draft));
   assert.ok(await saveFeature(null));
   admin = true;
   assert.ok(await saveFeature({ ...draft, caseId: "other" }));
   assert.ok(await saveFeature({ ...draft, id: "private" }));
   assert.ok(await saveFeature({ ...draft, heading: "x".repeat(121) }));
+  assert.ok(await saveFeature({ ...draft, timing: { start: 41, duration: 60 } }));
+  assert.ok(await saveFeature({ ...draft, timing: { start: 0, duration: 45 } }));
   assert.deepEqual(changes, []);
   assert.deepEqual(paths, []);
   assert.equal(await saveFeature(draft), null);
   assert.equal(await saveFeature(null), null);
   assert.deepEqual(changes, [
-    { singleton: true, recording_id: recording.id, heading: "Title", description: null },
+    { singleton: true, recording_id: recording.id, preview_start: 40, preview_duration: 60, heading: "Title", description: null },
     ["singleton", true],
   ]);
   assert.deepEqual(paths, ["/", "/admin/homepage", "/", "/admin/homepage"]);
+});
+
+test("preview timing retains the original boundaries and validates all choices", () => {
+  assert.deepEqual(timing.bounds(preview.recordingId, null), { start: 51.059, end: 61 });
+  assert.deepEqual(timing.bounds("other", null), { start: 0, end: 10 });
+  for (const duration of [10, 30, 60, 90, 120, 180, 0]) {
+    const selection = { start: 65, duration };
+    assert.equal(timing.validTiming(selection, 245), true);
+    assert.equal(timing.validTiming(selection, 65 + duration - 0.01), false);
+    assert.deepEqual(timing.bounds("other", selection), { start: 65, end: duration ? 65 + duration : Infinity });
+  }
+  for (const start of [-1, 1.5, NaN, Infinity, 20]) {
+    assert.equal(timing.validTiming({ start, duration: 0 }, 20), false);
+  }
+});
+
+test("duration inspection skips MP4 media data, handles WebM and rejects malformed headers", async () => {
+  const { readLength } = load("src/lib/video-length.ts", { "@/lib/r2": {} });
+  const data = Buffer.alloc(128);
+  data.writeUInt32BE(8000000);
+  data.write("mdat", 4);
+  const movie = Buffer.alloc(128);
+  movie.writeUInt32BE(128);
+  movie.write("moov", 4);
+  movie.writeUInt32BE(120, 8);
+  movie.write("mvhd", 12);
+  movie.writeUInt32BE(1000, 28);
+  movie.writeUInt32BE(80500, 32);
+  assert.equal(await readLength(async offset => offset === 8000000 ? movie : data), 80.5);
+  const webm = Buffer.from("1a45dfa38018538067ff1549a9668744898400000000", "hex");
+  webm.writeFloatBE(5000, webm.length - 4);
+  assert.equal(await readLength(async () => webm), 5);
+  await assert.rejects(readLength(async () => Buffer.alloc(8)));
 });

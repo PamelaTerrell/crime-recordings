@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import type { Video, currentFeature } from "@/lib/homepage";
 import HomeHero from "../../home-hero";
 import styles from "../../home.module.css";
-import { saveFeature } from "./actions";
+import { clock, durations, legacyTiming, validTiming } from "../../homepage-preview";
+import { recordingLength, saveFeature } from "./actions";
 
 const field = "block mt-2 w-full min-h-12 rounded border border-white/30 bg-[#101418] p-3 text-white focus:outline-[#e1c58f]";
 
@@ -22,10 +23,32 @@ export default function Editor({ current, cases, recordings }: {
   const [pending, start] = useTransition();
   const options = recordings.filter(item => item.case_id === caseId);
   const video = options.find(item => item.id === id);
-  const preview = video && { video, heading: heading.trim(), description: description.trim() };
+  const initial = current?.timing ?? legacyTiming(id);
+  const [minutes, setMinutes] = useState(clock(initial.start).split(":")[0]);
+  const [seconds, setSeconds] = useState(clock(initial.start).split(":")[1]);
+  const [duration, setDuration] = useState(initial.duration);
+  const [edited, setEdited] = useState(false);
+  const [length, setLength] = useState<number | null>();
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    recordingLength(id, caseId).catch(() => null).then(value => {
+      if (active) setLength(value);
+    });
+    return () => { active = false; };
+  }, [id, caseId]);
+  const timing = { start: Number(minutes) * 60 + Number(seconds), duration };
+  const valid = !!length && Number(seconds) < 60 && validTiming(timing, length);
+  const preview = video && valid && { video, timing: edited ? timing : current?.timing, heading: heading.trim(), description: description.trim() };
 
   function changeRecording(value: string) {
+    if (value === id && value) return;
     select(value);
+    setLength(undefined);
+    setEdited(true);
+    setDuration(60);
+    setMinutes("00");
+    setSeconds("00");
     setHeading("");
     setDescription("");
     report("");
@@ -36,7 +59,7 @@ export default function Editor({ current, cases, recordings }: {
     report("");
     start(async () => {
       try {
-        const error = await saveFeature(remove ? null : { id, caseId, heading, description });
+        const error = await saveFeature(remove ? null : { id, caseId, heading, description, timing });
         if (error) return report(error);
         if (remove) {
           chooseCase("");
@@ -84,6 +107,38 @@ export default function Editor({ current, cases, recordings }: {
           </select>
         </label> : <p role="status">This case has no eligible public videos.</p>)}
         {video && <>
+          <label>Preview duration
+            <select className={field} value={duration} onChange={event => {
+              setEdited(true);
+              setDuration(Number(event.target.value));
+            }}>
+              {durations.map(value => <option key={value} value={value}>
+                {value ? `${value} seconds` : "Full public recording"}
+              </option>)}
+            </select>
+          </label>
+          <fieldset className="min-w-0" onChange={() => setEdited(true)}>
+            <legend>Start time (optional)</legend>
+            <div className="flex gap-3">
+              <label className="min-w-0">Minutes
+                <input className={field} inputMode="numeric" value={minutes} maxLength={6}
+                  onFocus={e => e.target.select()} onBlur={() => setMinutes(minutes.padStart(2, "0"))}
+                  onChange={e => { if (/^\d*$/.test(e.target.value)) setMinutes(e.target.value); }} />
+              </label>
+              <label className="min-w-0">Seconds
+                <input className={field} inputMode="numeric" value={seconds} maxLength={2}
+                  onFocus={e => e.target.select()} onBlur={() => setSeconds(seconds.padStart(2, "0"))}
+                  onChange={e => { if (/^\d*$/.test(e.target.value)) setSeconds(e.target.value); }} />
+              </label>
+            </div>
+          </fieldset>
+          <p role="status" className="md:col-span-2 text-[#e1c58f]">
+            {length === undefined ? "Checking recording length…" : length === null ?
+              "Unable to verify recording length. Refresh or choose another recording." :
+              `Recording length ${clock(length)}. ` + (Number(seconds) >= 60 ? "Use 00–59 for seconds." :
+              !valid ? "Choose an earlier start or shorter duration." :
+              `Plays from ${clock(timing.start)} to ${duration ? clock(timing.start + duration) : "the end"}.`)}
+          </p>
           <label>Custom heading (optional)
             <input className={field} maxLength={120} value={heading} placeholder={video.case_title} onChange={event => setHeading(event.target.value)} />
           </label>
