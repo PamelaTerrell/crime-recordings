@@ -146,7 +146,7 @@ export default async function Home() {
   return (
     <main className={styles.home}>
       <SiteHeader user={user} homepageOffer={offer} />
-      <HomeHero video={recordingCase ? feature?.video : null} offer={offer}
+      <HomeHero timing={feature?.timing} video={recordingCase ? feature?.video : null} offer={offer}
         active={!!membership?.eligible} heading={feature?.heading} description={feature?.description} />
 
       {stats.length > 0 && (

@@ -2,16 +2,19 @@ import Image from "next/image";
 import Link from "next/link";
 import HomeLink from "./_components/home-link";
 import HomepageFeaturedVideo from "./homepage-featured-video";
+import type { Timing } from "./homepage-preview";
 import type { Video } from "@/lib/homepage";
 import styles from "./home.module.css";
 
-export default function HomeHero({ video, offer, active = false, heading, description }: {
+export default function HomeHero({ video, timing, offer, active = false, heading, description }: {
   video?: Video | null;
   offer: boolean;
+  timing?: Timing | null;
   active?: boolean;
   heading?: string | null;
   description?: string | null;
 }) {
+  const invitation = timing?.duration === 0 ? "Watch this recording for free." : "Watch this excerpt for free.";
   return (
       <section className={styles.hero}>
         <Image className={styles.reels} src="/archive-reels.webp" alt="" width={1536} height={1024}
@@ -23,7 +26,7 @@ export default function HomeHero({ video, offer, active = false, heading, descri
             <p className={styles.lead}>
               {offer ? (
                 <>
-                  {video ? "Watch this excerpt for free." : "Explore selected records for free."}{" "}
+                  {video ? invitation : "Explore selected records for free."}{" "}
                   For <strong>$2.99 a month</strong>, get members-only recordings,
                   photographs and investigative documents, including new releases.
                 </>
@@ -53,7 +56,7 @@ export default function HomeHero({ video, offer, active = false, heading, descri
           {video && (
             <section className={styles.recording} aria-labelledby="featured-case">
               <p className={styles.label}>Original public recording</p>
-              <HomepageFeaturedVideo key={video.id} recordingId={video.id} title={video.title} />
+              <HomepageFeaturedVideo key={`${video.id}:${timing?.start}:${timing?.duration}`} timing={timing} offer={offer} slug={video.slug} recordingId={video.id} title={video.title} />
               <div className={styles.caption}>
                 <h2 id="featured-case">{heading || video.case_title}</h2>
                 <p>{description || video.title}</p>
